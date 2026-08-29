@@ -9,7 +9,7 @@ asm-api:9.10.1-216.va_9256d3b_844b_
 audit-trail:456.v39d2fd1ed556
 authentication-tokens:1.144.v5ff4a_5ec5c33
 authorize-project:531.vf8761dfd75d2
-badge:3.605.v7a_3387b_97a_b_6
+badge:2.9.1
 blueocean:1.27.26
 blueocean-autofavorite:1.2.5
 blueocean-bitbucket-pipeline:1.27.26
