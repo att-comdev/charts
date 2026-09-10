@@ -348,6 +348,9 @@
         {{- with .multipartElementSize }}
         <multipartElementSize>{{ . | int64 }}</multipartElementSize>
         {{- end }}
+        {{- with .awsSdkV2 }}
+        <awsSdkV2>{{ . }}</awsSdkV2>
+        {{- end }}
     </provider>
     {{- end }}
 </config>
