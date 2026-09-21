@@ -85,13 +85,14 @@ router:
       memory: 1Gi
 
 frontend:
+  replicaCount: 1
   resources:
     requests:
       cpu: 50m
-      memory: 150Mi
+      memory: 250Mi
     limits:
       # cpu: "2"
-      memory: 250Mi
+      memory: 500Mi
 
 metadata:
   database:
@@ -206,6 +207,7 @@ evidence:
       memory: 1Gi
 
 rtfs:
+  replicaCount: 1
   resources:
     requests:
       cpu: 500m
@@ -213,3 +215,63 @@ rtfs:
     limits:
       # cpu: "2"
       memory: 3500Mi
+
+jfbus:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 3500Mi
+    limits:
+      # cpu: "2"
+      memory: 3500Mi
+
+jfmelt:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 500Mi
+    limits:
+      # cpu: "2"
+      memory: 1Gi
+
+platformfederation:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 125m
+      memory: 100Mi
+    limits:
+      # cpu: "2"
+      memory: 500Mi
+
+apptrust:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 150m
+      memory: 100Mi
+    limits:
+      # cpu: "2"
+      memory: 300Mi
+
+unifiedpolicy:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 150m
+      memory: 100Mi
+    limits:
+      # cpu: "2"
+      memory: 300Mi
+
+evaluation:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 150m
+      memory: 100Mi
+    limits:
+      # cpu: "2"
+      memory: 300Mi

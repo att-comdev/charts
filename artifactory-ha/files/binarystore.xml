@@ -302,13 +302,13 @@
         <useHttp>{{ . }}</useHttp>
         {{- end }}
         {{- with .maxConnections }}
-        <maxConnections>{{ . }}</maxConnections>
+        <maxConnections>{{ . | int64 }}</maxConnections>
         {{- end }}
         {{- with .connectionTimeout }}
-        <connectionTimeout>{{ . }}</connectionTimeout>
+        <connectionTimeout>{{ . | int64 }}</connectionTimeout>
         {{- end }}
         {{- with .socketTimeout }}
-        <socketTimeout>{{ . }}</socketTimeout>
+        <socketTimeout>{{ . | int64 }}</socketTimeout>
         {{- end }}
         {{- with .kmsServerSideEncryptionKeyId }}
         <kmsServerSideEncryptionKeyId>{{ . }}</kmsServerSideEncryptionKeyId>
@@ -336,11 +336,11 @@
         {{- with .cloudFrontPrivateKey }}
         <cloudFrontPrivateKey>{{ . }}</cloudFrontPrivateKey>
         {{- end }}
-        {{- with .enableSignedUrlRedirect }}
-        <enableSignedUrlRedirect>{{ . }}</enableSignedUrlRedirect>
+        {{- if hasKey . "enableSignedUrlRedirect" }}
+        <enableSignedUrlRedirect>{{ .enableSignedUrlRedirect }}</enableSignedUrlRedirect>
         {{- end }}
-        {{- with .enablePathStyleAccess }}
-        <enablePathStyleAccess>{{ . }}</enablePathStyleAccess>
+        {{- if hasKey . "enablePathStyleAccess" }}
+        <enablePathStyleAccess>{{ .enablePathStyleAccess }}</enablePathStyleAccess>
         {{- end }}
         {{- with .multiPartLimit }}
         <multiPartLimit>{{ . | int64 }}</multiPartLimit>
@@ -348,7 +348,54 @@
         {{- with .multipartElementSize }}
         <multipartElementSize>{{ . | int64 }}</multipartElementSize>
         {{- end }}
+        {{- if hasKey . "awsSdkV2" }}
         <awsSdkV2>{{ .awsSdkV2 }}</awsSdkV2>
+        {{- end }}
+        {{- with .connectionAcquisitionTimeout }}
+        <connectionAcquisitionTimeout>{{ . | int64 }}</connectionAcquisitionTimeout>
+        {{- end }}
+        {{- with .proxyHost }}
+        <proxyHost>{{ . }}</proxyHost>
+        {{- end }}
+        {{- with .proxyPort }}
+        <proxyPort>{{ . | int64 }}</proxyPort>
+        {{- end }}
+        {{- with .nonProxyHost }}
+        <nonProxyHost>{{ . }}</nonProxyHost>
+        {{- end }}
+        {{- with .proxyIdentity }}
+        <proxyIdentity>{{ . }}</proxyIdentity>
+        {{- end }}
+        {{- with .proxyCredential }}
+        <proxyCredential>{{ . }}</proxyCredential>
+        {{- end }}
+        {{- with .disableChecksumValidation }}
+        <disableChecksumValidation>{{ . }}</disableChecksumValidation>
+        {{- end }}
+        {{- with .disableChunkedEncoding }}
+        <disableChunkedEncoding>{{ . }}</disableChunkedEncoding>
+        {{- end }}
+        {{- with .crtTargetThroughputInGbps }}
+        <crtTargetThroughputInGbps>{{ . }}</crtTargetThroughputInGbps>
+        {{- end }}
+        {{- with .crtEnableConnectionHealth }}
+        <crtEnableConnectionHealth>{{ . }}</crtEnableConnectionHealth>
+        {{- end }}
+        {{- with .crtMinimumThroughputTimeoutSeconds }}
+        <crtMinimumThroughputTimeoutSeconds>{{ . | int64 }}</crtMinimumThroughputTimeoutSeconds>
+        {{- end }}
+        {{- with .crtMinimumThroughputInBps }}
+        <crtMinimumThroughputInBps>{{ . | int64 }}</crtMinimumThroughputInBps>
+        {{- end }}
+        {{- with .kmsClientSideEncryptionKeyId }}
+        <kmsClientSideEncryptionKeyId>{{ . }}</kmsClientSideEncryptionKeyId>
+        {{- end }}
+        {{- with index . "server-side-encryption-aws-kms" }}
+        <server-side-encryption-aws-kms>{{ . }}</server-side-encryption-aws-kms>
+        {{- end }}
+        {{- with .encryptionFormat }}
+        <encryptionFormat>{{ . }}</encryptionFormat>
+        {{- end }}
     </provider>
     {{- end }}
 </config>
@@ -413,12 +460,12 @@
     <provider id="azure-blob-storage" type="azure-blob-storage">
        {{- if .Values.artifactory.persistence.azureBlob.accountName }}
         <accountName>{{ .Values.artifactory.persistence.azureBlob.accountName }}</accountName>
-        {{- else if .and .Values.artifactory.persistence.azureBlob.accountNameSecret }}
+        {{- else if .Values.artifactory.persistence.azureBlob.accountNameSecret }}
         <accountName>${AZURE_ACCOUNT_NAME}</accountName>
         {{- end }}
         {{- if .Values.artifactory.persistence.azureBlob.accountKey }}
         <accountKey>{{ .Values.artifactory.persistence.azureBlob.accountKey }}</accountKey>
-        {{- else if .and .Values.artifactory.persistence.azureBlob.accountKeySecret }}
+        {{- else if .Values.artifactory.persistence.azureBlob.accountKeySecret }}
         <accountKey>${AZURE_ACCOUNT_KEY}</accountKey>
         {{- end }}
         <endpoint>{{ .Values.artifactory.persistence.azureBlob.endpoint }}</endpoint>
@@ -443,21 +490,25 @@
         {{- end }}
     </provider>
     <provider id="azure-blob-storage-v2" type="azure-blob-storage-v2">
-       {{- if .Values.artifactory.persistence.azureBlob.accountName }}
+        {{- if .Values.artifactory.persistence.azureBlob.useInstanceCredentials }}
+        <useInstanceCredentials>true</useInstanceCredentials>
+        {{- else }}
+        {{- if .Values.artifactory.persistence.azureBlob.accountName }}
         <accountName>{{ .Values.artifactory.persistence.azureBlob.accountName }}</accountName>
-        {{- else if .and .Values.artifactory.persistence.azureBlob.accountNameSecret }}
+        {{- else if .Values.artifactory.persistence.azureBlob.accountNameSecret }}
         <accountName>${AZURE_ACCOUNT_NAME}</accountName>
         {{- end }}
         {{- if .Values.artifactory.persistence.azureBlob.accountKey }}
         <accountKey>{{ .Values.artifactory.persistence.azureBlob.accountKey }}</accountKey>
-        {{- else if .and .Values.artifactory.persistence.azureBlob.accountKeySecret }}
+        {{- else if .Values.artifactory.persistence.azureBlob.accountKeySecret }}
         <accountKey>${AZURE_ACCOUNT_KEY}</accountKey>
         {{- end }}
+        {{- end }}
         <endpoint>{{ .Values.artifactory.persistence.azureBlob.endpoint }}</endpoint>
-        <container>{{ .Values.artifactory.persistence.azureBlob.containerName }}</container> 
+        <container>{{ .Values.artifactory.persistence.azureBlob.containerName }}</container>
         <multiPartLimit>{{ .Values.artifactory.persistence.azureBlob.multiPartLimit | int64 }}</multiPartLimit>
         <multipartElementSize>{{ .Values.artifactory.persistence.azureBlob.multipartElementSize | int64 }}</multipartElementSize>
         <testConnection>{{ .Values.artifactory.persistence.azureBlob.testConnection }}</testConnection>
-    </provider>   
+    </provider>
 </config>
 {{- end }}
