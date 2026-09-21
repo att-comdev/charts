@@ -48,7 +48,7 @@ spec:
             ready=false;
             while ! $ready; do echo waiting;
               timeout 2s bash -c "</dev/tcp/{{ .Release.Name }}-postgresql/{{ .Values.postgresql.primary.service.ports.postgresql }}"; exit_status=$?;
-              if [[ $exit_status -eq 0 ]]; then ready=true; echo "database ok"; fi; sleep 1; 
+              if [[ $exit_status -eq 0 ]]; then ready=true; echo "database ok"; fi; sleep 1;
             done;
 
             psql "postgres://{{ .Values.catalog.database.user }}:${PGPASSWORD}@{{ .Release.Name }}-postgresql:5432/catalogdb?sslmode=disable" -c "\q" 2>/dev/null

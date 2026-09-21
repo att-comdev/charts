@@ -1,9 +1,21 @@
 apiVersion: v2
-appVersion: 3.124.21
+appVersion: 3.150.33
 dependencies:
 - name: helm-toolkit
   repository: file://../deps/helm-toolkit
   version: ">= 0.1.0"
+- condition: postgresql.enabled
+  name: postgresql
+  version: 15.5.20
+- condition: rabbitmq.enabled
+  name: rabbitmq
+  version: 15.4.1
+- condition: catalog.enabled
+  name: catalog
+  version: 101.44.0
+- condition: valkey.enabled
+  name: valkey
+  version: 3.0.16
 description: Universal component scan for security and license inventory and impact
   analysis
 home: https://www.jfrog.com/xray/
@@ -19,4 +31,4 @@ name: xray
 sources:
 - https://github.com/jfrog/charts
 type: application
-version: 103.124.21
+version: 103.150.33

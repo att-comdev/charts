@@ -8,12 +8,15 @@ Return the proper image name
 {{- $repositoryName := .imageRoot.repository -}}
 {{- $separator := ":" -}}
 {{- $termination := default .appVer .imageRoot.tag | toString -}}
+{{- $fullName := .imageRoot.fullName -}}
 
 {{- if .imageRoot.digest }}
     {{- $separator = "@" -}}
     {{- $termination = .imageRoot.digest | toString -}}
 {{- end -}}
-{{- if $registryName }}
+{{- if $fullName -}}
+    {{- printf "%s" $fullName -}}
+{{- else if $registryName }}
     {{- printf "%s/%s%s%s" $registryName $repositoryName $separator $termination -}}
 {{- else -}}
     {{- printf "%s%s%s"  $repositoryName $separator $termination -}}

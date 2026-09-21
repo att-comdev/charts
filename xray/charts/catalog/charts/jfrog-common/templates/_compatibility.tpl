@@ -1,6 +1,6 @@
 {{/* vim: set filetype=mustache: */}}
 
-{{/* 
+{{/*
 Return true if the detected platform is Openshift
 Usage:
 {{- include "common.compatibility.isOpenshift" . -}}

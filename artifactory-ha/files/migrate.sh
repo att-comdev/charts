@@ -53,7 +53,7 @@ NODE_TYPE_STANDALONE="standalone"
 NODE_TYPE_CLUSTER_NODE="node"
 NODE_TYPE_DATABASE="database"
 
-# External(isable) databases 
+# External(isable) databases
 DATABASE_POSTGRES="POSTGRES"
 DATABASE_ELASTICSEARCH="ELASTICSEARCH"
 DATABASE_RABBITMQ="RABBITMQ"
@@ -70,7 +70,6 @@ XRAY_LABEL="Xray"
 POSTGRES_CONTAINER="postgres"
 ELASTICSEARCH_CONTAINER="elasticsearch"
 RABBITMQ_CONTAINER="rabbitmq"
-REDIS_CONTAINER="redis"
 
 #Adding a small timeout before a read ensures it is positioned correctly in the screen
 read_timeout=0.5
@@ -366,10 +365,10 @@ _getEffectiveMessage(){
         local SERVICE_TYPE="script"
         local TRACE_ID=""
         local THREAD="main"
-        
+
         local CONTEXT_LINE=$(echo "$CONTEXT" | awk '{print $1}')
         local CONTEXT_FILE=$(echo "$CONTEXT" | awk -F"/" '{print $NF}')
-        
+
         _EFFECTIVE_MESSAGE="$(_loggerGetTimestamp) $(_loggerGetServiceType) $(_loggerGetMode $MODE) $(_loggerGetTraceID) $(_loggerGetStackTrace $CONTEXT_FILE $CONTEXT_LINE) $(_loggerGetThread) - $(_loggerGetMessage $MESSAGE)"
     fi
     CONTEXT=
@@ -531,15 +530,15 @@ banner() {
     echo -e "$content"
 }
 
-# The logic below helps us redirect content we'd normally hide to the log file. 
+# The logic below helps us redirect content we'd normally hide to the log file.
     #
-    # We have several commands which clutter the console with output and so use 
+    # We have several commands which clutter the console with output and so use
     # `cmd > /dev/null` - this redirects the command's output to null.
-    # 
+    #
     # However, the information we just hid maybe useful for support. Using the code pattern
-    # `cmd >&6` (instead of `cmd> >/dev/null` ), the command's output is hidden from the console 
+    # `cmd >&6` (instead of `cmd> >/dev/null` ), the command's output is hidden from the console
     # but redirected to the installation log file
-    # 
+    #
 
 #Default value of 6 is just null
 exec 6>>/dev/null
@@ -568,7 +567,7 @@ redirectLogsToFile() {
 isKeySensitive(){
     local key=$1
     local sensitiveKeys="password|secret|key|token"
-    
+
     if [ -z "${key}" ]; then
         return 1
     else
@@ -595,7 +594,7 @@ _createConsoleLog(){
     if [ -z "${JF_PRODUCT_HOME}" ]; then
         return
     fi
-    
+
     getSystemValue "shared.env.UMASK" "NOT_SET"
 
     if [[ "${YAML_VALUE}" != "NOT_SET" ]]; then
@@ -615,7 +614,7 @@ _createConsoleLog(){
     fi
 
 }
-# Output from application's logs are piped to this method. It checks a configuration variable to determine if content should be logged to 
+# Output from application's logs are piped to this method. It checks a configuration variable to determine if content should be logged to
 # the common console.log file
 redirectServiceLogsToFile() {
 
@@ -639,7 +638,7 @@ redirectServiceLogsToFile() {
     fi
 
     local targetFile="${JF_PRODUCT_HOME}/var/log/console.log"
-    
+
     _createConsoleLog
 
     while read -r line; do
@@ -681,7 +680,7 @@ ENV_START_MESSAGE
         value=$(echo "${entry}" | awk -F'=' '{print $2}')
 
         isKeySensitive "${key}" && value="******" || value=${value}
-        
+
         printf "\n%-35s%s" "${key}" " : ${value}"
     done
     echo;
@@ -733,7 +732,7 @@ $logFile {
     size ${sizeOfFile}
 }
 LOGROTATECONF
-) 
+)
     echo "${confContent}" > ${confFile} || return 1
 }
 
@@ -744,14 +743,14 @@ _operationIsBySameUser() {
 
     if [ $currentUserID == $targetUser ] || [ $currentUserName == $targetUser ]; then
         echo -n "yes"
-    else   
+    else
         echo -n "no"
     fi
 }
 
 _addCronJobForLogrotate() {
     logDebug "Method ${FUNCNAME[0]}"
-    
+
     # Abort if logrotate is not available
     [ "$(io_commandExists 'crontab')" != "yes" ] && warn "cron is not available" && return 1
 
@@ -770,7 +769,7 @@ _addCronJobForLogrotate() {
     local cmd="$logrotateBinary ${confFile} --state $productHome/var/etc/logrotate/logrotate-state" #--verbose
 
     id -u $cronJobOwner > /dev/null 2>&1 || { warn "User $cronJobOwner does not exist. Aborting logrotate configuration" && return 1; }
-    
+
     # Remove the existing line
     removeLogRotation "$productHome" "$cronJobOwner" || true
 
@@ -805,7 +804,7 @@ configureLogRotation() {
     if [ -z $productName ]; then
         warn "Incorrect usage. A product name is necessary for configuring log rotation" && return 1
     fi
-    
+
     local productHome="$2"
     if [ -z $productHome ]; then
         warn "Incorrect usage. A product home folder is necessary for configuring log rotation" && return 1
@@ -816,7 +815,7 @@ configureLogRotation() {
         logger "Log rotation for [$logFile] has not been configured. Please setup manually"
         return 0
     fi
-    
+
     local userID="$3"
     if [ -z $userID ]; then
         warn "Incorrect usage. A userID is necessary for configuring log rotation" && return 1
@@ -826,7 +825,7 @@ configureLogRotation() {
     local logConfigOwner=${5:-$userID}
 
     logDebug "Configuring log rotation as user [$userID], group [$groupID], effective cron User [$logConfigOwner]"
-    
+
     local errorMessage="Could not configure logrotate. Please configure log rotation of the file: [$logFile] manually"
 
     local confFile="${productHome}/var/etc/logrotate/logrotate.conf"
@@ -836,7 +835,7 @@ configureLogRotation() {
     createDir "${productHome}/var" "$userID" "$groupID" || { warn "${errorMessage}" && return 1; }
     createDir "${productHome}/var/log" "$userID" "$groupID" || { warn "${errorMessage}" && return 1; }
     createDir "${productHome}/var/log/archived" "$userID" "$groupID" || { warn "${errorMessage}" && return 1; }
-    
+
     # TODO move to recursive method
     createDir "${productHome}/var/etc"  "$userID" "$groupID" || { warn "${errorMessage}" && return 1; }
     createDir "${productHome}/var/etc/logrotate" "$logConfigOwner" || { warn "${errorMessage}" && return 1; }
@@ -850,7 +849,7 @@ configureLogRotation() {
 
 _pauseExecution() {
     if [ "${VERBOSE_MODE}" == "debug" ]; then
-        
+
         local breakPoint="$1"
         if [ ! -z "$breakPoint" ]; then
             printf "${cBlue}Breakpoint${cClear} [$breakPoint] "
@@ -874,7 +873,7 @@ removeLogRotation() {
     local standaloneMode=$(_operationIsBySameUser "$cronJobOwner")
 
     local confFile="${productHome}/var/etc/logrotate/logrotate.conf"
-    
+
     if [ "$standaloneMode" == "no" ]; then
         crontab -l -u $cronJobOwner 2>/dev/null | grep -v "$confFile" | crontab -u $cronJobOwner -
     else
@@ -914,14 +913,13 @@ isRunningInsideAContainer() {
         echo -n "$FLAG_Y"
     else
         echo -n "$FLAG_N"
-    fi 
+    fi
 }
 
 POSTGRES_USER=999
 NGINX_USER=104
 NGINX_GROUP=107
 ES_USER=1000
-REDIS_USER=999
 MONGO_USER=999
 RABBITMQ_USER=999
 LOG_FILE_PERMISSION=640
@@ -968,8 +966,8 @@ copyFilesNoOverwrite(){
         local targetFilePath=""
 
         for file in $(find ${src} -type f 2>/dev/null) ; do
-            # Derive relative path and attach it to destination 
-            # Example : 
+            # Derive relative path and attach it to destination
+            # Example :
             #       src=/extra_config
             #       dest=/var/opt/jfrog/artifactory/etc
             #       file=/extra_config/config.xml
@@ -981,7 +979,7 @@ copyFilesNoOverwrite(){
             createDir "$(dirname "$targetFilePath")"
             copyFile "${file}" "${targetFilePath}" "no_overwrite" "${enableVerboseCopy}"
         done
-    fi    
+    fi
 }
 
 #    TODO : WINDOWS ?
@@ -1143,7 +1141,7 @@ createDir(){
     local printMessage=no
     logSilly "Method ${FUNCNAME[0]} invoked with [$dirName]"
     [ -z "${dirName}" ] && return
-    
+
     logDebug "Attempting to create ${dirName}"
     mkdir -p "${dirName}" || errorExit "Unable to create directory: [${dirName}]"
     local userID="$2"
@@ -1151,8 +1149,8 @@ createDir(){
 
     # If UID/GID is passed, chown the folder
     if [ ! -z "$userID" ] && [ ! -z "$groupID" ]; then
-        # Earlier, this line would have returned 1 if it failed. Now it just warns. 
-        # This is intentional. Earlier, this line would NOT be reached if the folder already existed. 
+        # Earlier, this line would have returned 1 if it failed. Now it just warns.
+        # This is intentional. Earlier, this line would NOT be reached if the folder already existed.
         # Since it will always come to this line and the script may be running as a non-root user, this method will just warn if
         # setting permissions fails (so as to not affect any existing flows)
         io_setOwnershipNonRecursive "$dirName" "$userID" "$groupID" || warn "Could not set owner of [$dirName] to [$userID:$groupID]"
@@ -1297,25 +1295,25 @@ io_getIsLocalhost() {
         logDebug "Found localhost. Returning [$FLAG_Y]"
         IS_LOCALHOST="$FLAG_Y" && return;
     } || logDebug "Did not find match for localhost"
-    
+
     local hostIP=$(io_getPublicHostIP)
     io_hasMatch "$inputString" "$hostIP" && {
         logDebug "Found $hostIP. Returning [$FLAG_Y]"
         IS_LOCALHOST="$FLAG_Y" && return;
     } || logDebug "Did not find match for $hostIP"
-    
+
     local hostID=$(io_getPublicHostID)
     io_hasMatch "$inputString" "$hostID" && {
         logDebug "Found $hostID. Returning [$FLAG_Y]"
         IS_LOCALHOST="$FLAG_Y" && return;
     } || logDebug "Did not find match for $hostID"
-    
+
     local hostName=$(io_getPublicHostName)
     io_hasMatch  "$inputString" "$hostName" && {
         logDebug "Found $hostName. Returning [$FLAG_Y]"
         IS_LOCALHOST="$FLAG_Y" && return;
     } || logDebug "Did not find match for $hostName"
-    
+
 }
 
 # Usage: if [ "$(io_tarExists)" != "yes" ]
@@ -1524,11 +1522,11 @@ io_setYQPath() {
     if [ "$(io_commandExists 'yq')" == "yes" ]; then
         return
     fi
-    
+
     if [ ! -z "${JF_PRODUCT_HOME}" ] && [ -d "${JF_PRODUCT_HOME}" ]; then
         _findYQ "${JF_PRODUCT_HOME}"
     fi
-    
+
     if [ -z "${YQ_PATH}" ] && [ ! -z "${COMPOSE_HOME}" ] && [ -d "${COMPOSE_HOME}" ]; then
         _findYQ "${COMPOSE_HOME}"
     fi
@@ -1536,7 +1534,7 @@ io_setYQPath() {
     if [ -z "${YQ_PATH}" ] && [ ! -z "${SCRIPT_HOME}" ] && [ -d "${SCRIPT_HOME}" ]; then
         _findYQ "${SCRIPT_HOME}"
     fi
-    
+
 }
 
 io_getLinuxDistribution() {
@@ -1578,14 +1576,14 @@ io_getLinuxDistribution() {
 ## Parameters:
     ## user
     ## group
-    ## folder to chown    
+    ## folder to chown
 ## Globals: none
 ## Returns: none
 ## NOTE: The method does NOTHING if the OS is Mac
 io_checkOwner () {
     logSilly "Method ${FUNCNAME[0]}"
     local osType=$(uname)
-    
+
     if [ "${osType}" != "Linux" ]; then
         logDebug "Unsupported OS. Skipping check"
         return 0
@@ -1593,7 +1591,7 @@ io_checkOwner () {
 
     local file_to_check=$1
     local user_id_to_check=$2
-    
+
 
     if [ -z "$user_id_to_check" ] || [ -z "$file_to_check" ]; then
         errorExit "Invalid invocation of method. Missing mandatory inputs"
@@ -1627,16 +1625,16 @@ io_checkOwner () {
 ## Failure conditions:
     ## If invoked with incorrect inputs - FATAL
     ## If chown operation fails - returns 1
-## Parameters: 
+## Parameters:
     ## user
     ## group
-    ## file to chown    
+    ## file to chown
 ## Globals: none
 ## Returns: none
 ## NOTE: The method does NOTHING if the OS is Mac
 
 io_setOwnershipNonRecursive() {
-    
+
     local osType=$(uname)
     if [ "${osType}" != "Linux" ]; then
         return
@@ -1654,22 +1652,22 @@ io_setOwnershipNonRecursive() {
     chown ${user}:${group} ${targetFile} || return 1
 }
 
-## Utility method to change ownership of a file. 
-## IMPORTANT 
+## Utility method to change ownership of a file.
+## IMPORTANT
 ## If being called on a folder, should ONLY be called for fresh folders or may cause performance issues
 ## Failure conditions:
     ## If invoked with incorrect inputs - FATAL
     ## If chown operation fails - returns 1
-## Parameters: 
+## Parameters:
     ## user
     ## group
-    ## file to chown    
+    ## file to chown
 ## Globals: none
 ## Returns: none
 ## NOTE: The method does NOTHING if the OS is Mac
 
 io_setOwnership() {
-    
+
     local osType=$(uname)
     if [ "${osType}" != "Linux" ]; then
         return
@@ -1739,24 +1737,6 @@ io_createElasticSearchDir() {
 
     createDir "${ELASTIC_DATA_ROOT}/data"
     io_setOwnership  "${ELASTIC_DATA_ROOT}" "${ES_USER}" "${ES_USER}" || errorExit "Setting ownership of [${ELASTIC_DATA_ROOT}] to [${ES_USER}:${ES_USER}] failed"
-}
-
-## Utility method to create third party folder structure necessary for Redis
-## Failure conditions:
-## If creation of directory or assigning permissions fails
-## Parameters: none
-## Globals:
-## REDIS_DATA_ROOT
-## Returns: none
-## NOTE: The method does NOTHING if the folder already exists
-io_createRedisDir() {
-    logDebug "Method ${FUNCNAME[0]}"
-    [ -z "${REDIS_DATA_ROOT}" ] && return 0
-
-    logDebug "Property [${REDIS_DATA_ROOT}] exists. Proceeding"
-
-    createDir "${REDIS_DATA_ROOT}"
-    io_setOwnership  "${REDIS_DATA_ROOT}" "${REDIS_USER}" "${REDIS_USER}" || errorExit "Setting ownership of [${REDIS_DATA_ROOT}] to [${REDIS_USER}:${REDIS_USER}] failed"
 }
 
 ## Utility method to create third party folder structure necessary for Mongo
@@ -1842,7 +1822,7 @@ addLine() {
     if [ $? != 0  ]; then
         logger "Line does not exist and will be added" >&6 2>&1
         echo $line_to_add >> $target_file || errorExit "Could not update $target_file"
-    fi    
+    fi
 }
 
 # Utility method to check if a value (first parameter) exists in an array (2nd parameter)
@@ -1971,7 +1951,7 @@ retrieveYamlValue () {
 }
 
 checkEnv () {
-    
+
     if [[ "${INSTALLER}" == "${ZIP_TYPE}" ]]; then
         # check Environment JF_PRODUCT_HOME is set before migration
         NEW_DATA_DIR="$(evalVariable "NEW_DATA_DIR" "JF_PRODUCT_HOME")"
@@ -1997,7 +1977,7 @@ checkEnv () {
             # appending var directory to $JF_PRODUCT_HOME
             NEW_DATA_DIR="${NEW_DATA_DIR}/var"
     fi
-    
+
 }
 
 getDataDir () {
@@ -2148,7 +2128,7 @@ creationMigrateLog () {
     fi
     touch "${MIGRATION_LOG_FILE}"
     setFilePermission "${LOG_FILE_PERMISSION}" "${MIGRATION_LOG_FILE}"
-    exec &> >(tee -a "${MIGRATION_LOG_FILE}")   
+    exec &> >(tee -a "${MIGRATION_LOG_FILE}")
 }
 # Set path where system.yaml should create
 setSystemYamlPath () {
@@ -2191,7 +2171,7 @@ getUserAndGroup () {
     USER_TO_CHECK="${uid}"
     GROUP_TO_CHECK="${gid}"
 }
-    
+
 # set ownership
 getUserAndGroupFromFile () {
     case $PRODUCT in
@@ -2205,7 +2185,7 @@ getUserAndGroupFromFile () {
             getUserAndGroup "${OLD_DATA_DIR}/security/master.key"
         ;;
         esac
-} 
+}
 
 # creating required directories
 createRequiredDirs () {
@@ -2266,7 +2246,7 @@ copyCmd () {
     local target="$2"
     local mode="$3"
     local status=
-    
+
     case $mode in
         unique)
             cp -up "${source}"/* "${target}"/ && status="success" || status="fail"
@@ -2304,7 +2284,7 @@ moveCmd () {
     local source="$1"
     local target="$2"
     local status=
-    
+
     mv -f "${source}" "${target}" && status="success" || status="fail"
     [[ "${status}" == "success" ]] && logger "Successfully moved directory [${source}] to [${target}]"
     [[ "${status}" == "fail" ]] && warn "Failed to move directory [${source}] to [${target}]"
@@ -2316,13 +2296,13 @@ symlinkCmd () {
     local target="$2"
     local symlinkSubDir="$3"
     local check=false
-    
+
     if [[ "${symlinkSubDir}" == "subDir" ]]; then
         ln -sf "${source}"/* "${target}" && check=true || check=false
     else
         ln -sf "${source}" "${target}"   && check=true || check=false
     fi
-    
+
     [[ "${check}" == "true"  ]] && logger "Successfully symlinked directory [${target}] to old [${source}]"
     [[ "${check}" == "false" ]] && warn "Symlink operation failed"
 }
@@ -2422,7 +2402,7 @@ propertyMigrate () {
             if [[ "${PRODUCT}" == "artifactory" ]]; then
                 value="$(migrateResolveDerbyPath "${key}" "${value}")"
                 value="$(migrateResolveHaDirPath "${key}" "${value}")"
-                if [[ "${INSTALLER}" != "${DOCKER_TYPE}" ]]; then 
+                if [[ "${INSTALLER}" != "${DOCKER_TYPE}" ]]; then
                     value="$(updatePostgresUrlString_Hook "${yamlPath}" "${value}")"
                 fi
             fi
@@ -2446,7 +2426,7 @@ migratePropertiesFiles () {
     local filePath=
     local fileName=
     local map=
-    
+
     retrieveYamlValue "migration.propertyFiles.files" "fileList" "Skip"
     fileList="${YAML_VALUE}"
     if [[ -z "${fileList}" ]]; then
@@ -2499,7 +2479,7 @@ createDirectoryRecursive () {
     removeSoftLink "${mountDir}/${target}"
     local directory=$(echo "${target}" | tr '/' ' ' )
     local targetDir="${mountDir}"
-    for dir in ${directory}; 
+    for dir in ${directory};
     do
         targetDir="${targetDir}/${dir}"
         mkdir -p "${targetDir}" && check=true || check=false
@@ -2556,7 +2536,7 @@ copySpecificFiles () {
     local source="$1"
     local target="$2"
     local mode="$3"
-    
+
     # prepend OLD_DATA_DIR only if source is relative path
     source="$(prependDir "${source}" "${OLD_DATA_DIR}/${source}")"
     if [[ "${INSTALLER}" == "${HELM_TYPE}" ]]; then
@@ -2754,7 +2734,7 @@ moveDirectories () {
     done
 }
 
-# Trim masterKey if its generated using hex 32 
+# Trim masterKey if its generated using hex 32
 trimMasterKey () {
     local masterKeyDir=/opt/jfrog/artifactory/var/etc/security
     local oldMasterKey=$(<${masterKeyDir}/master.key)
@@ -2785,7 +2765,7 @@ symlinkDir () {
     local targetDir=
     local basename=
     local targetParentDir=
-    
+
     targetDir="$(dirname "${target}")"
     if [[ "${targetDir}" == "${source}" ]]; then
         # symlink the sub directories
@@ -2810,7 +2790,7 @@ symlinkOperation () {
     local check=false
     local targetLink=
     local date=
-    
+
     #   Check if source is a link and do symlink
     if [[ -L "${OLD_DATA_DIR}/${source}" ]]; then
         targetLink=$(readlink -f "${OLD_DATA_DIR}/${source}")
@@ -2872,14 +2852,13 @@ updateConnectionString () {
     local mongoPath="shared.mongo.url"
     local rabbitmqPath="shared.rabbitMq.url"
     local postgresPath="shared.database.url"
-    local redisPath="shared.redis.connectionString"
     local mongoConnectionString="mongo.connectionString"
     local sourceKey=
     local hostIp=$(io_getPublicHostIP)
     local hostKey=
-    
-    if [[ "${INSTALLER}" == "${COMPOSE_TYPE}" || "${INSTALLER}" == "${HELM_TYPE}" ]]; then 
-    # Replace @postgres:,@mongodb:,@rabbitmq:,@redis: to @{hostIp}: (Compose Installer)
+
+    if [[ "${INSTALLER}" == "${COMPOSE_TYPE}" || "${INSTALLER}" == "${HELM_TYPE}" ]]; then
+    # Replace @postgres:,@mongodb:,@rabbitmq: to @{hostIp}: (Compose Installer)
         hostKey="@${hostIp}:"
         case $yamlPath in
             ${postgresPath})
@@ -2892,10 +2871,6 @@ updateConnectionString () {
             ;;
             ${rabbitmqPath})
                 sourceKey="@rabbitmq:"
-                value=$(io_replaceString "${value}" "${sourceKey}" "${hostKey}")
-            ;;
-            ${redisPath})
-                sourceKey="@redis:"
                 value=$(io_replaceString "${value}" "${sourceKey}" "${hostKey}")
             ;;
             ${mongoConnectionString})
@@ -3035,15 +3010,15 @@ backupDirectory () {
     if [[ "${dir}" = \/* ]]; then
         dir=$(echo "${dir/\//}")
     fi
-            
-    if [[ "${INSTALLER}" == "${COMPOSE_TYPE}" || "${INSTALLER}" == "${HELM_TYPE}" ]]; then 
+
+    if [[ "${INSTALLER}" == "${COMPOSE_TYPE}" || "${INSTALLER}" == "${HELM_TYPE}" ]]; then
         effectiveUser="${JF_USER}"
         effectiveGroup="${JF_USER}"
     elif [[ "${INSTALLER}" == "${DEB_TYPE}" || "${INSTALLER}" == "${RPM_TYPE}" ]]; then
-        effectiveUser="${USER_TO_CHECK}" 
+        effectiveUser="${USER_TO_CHECK}"
         effectiveGroup="${GROUP_TO_CHECK}"
     fi
-    
+
     removeSoftLinkAndCreateDir "${backupDir}" "${effectiveUser}" "${effectiveGroup}" "yes"
     local backupDirectory="${backupDir}/${PRODUCT}"
     removeSoftLinkAndCreateDir "${backupDirectory}" "${effectiveUser}" "${effectiveGroup}" "yes"
@@ -3058,7 +3033,7 @@ removeOldDirectory () {
     local backupDir="$1"
     local entry="$2"
     local check=false
-    
+
     # prepend OLD_DATA_DIR only if entry is relative path
     local targetDir="$(prependDir "${entry}" "${OLD_DATA_DIR}/${entry}")"
     local outputCheckDirExists="$(checkDirExists "${targetDir}")"
@@ -3109,12 +3084,12 @@ backupFiles () {
     if [[ "${dir}" = \/* ]]; then
         dir=$(echo "${dir/\//}")
     fi
-            
-    if [[ "${INSTALLER}" == "${COMPOSE_TYPE}" || "${INSTALLER}" == "${HELM_TYPE}" ]]; then 
+
+    if [[ "${INSTALLER}" == "${COMPOSE_TYPE}" || "${INSTALLER}" == "${HELM_TYPE}" ]]; then
         effectiveUser="${JF_USER}"
         effectiveGroup="${JF_USER}"
     elif [[ "${INSTALLER}" == "${DEB_TYPE}" || "${INSTALLER}" == "${RPM_TYPE}" ]]; then
-        effectiveUser="${USER_TO_CHECK}" 
+        effectiveUser="${USER_TO_CHECK}"
         effectiveGroup="${GROUP_TO_CHECK}"
     fi
 
@@ -3133,7 +3108,7 @@ removeOldFiles () {
     local directoryName="$2"
     local fileName="$3"
     local check=false
-    
+
     # prepend OLD_DATA_DIR only if entry is relative path
     local targetDir="$(prependDir "${directoryName}" "${OLD_DATA_DIR}/${directoryName}")"
     local outputCheckFileExists="$(checkFileExists "${targetDir}/${fileName}")"
@@ -3166,7 +3141,7 @@ cleanUpOldFiles () {
     backupDir="${NEW_DATA_DIR}/backup/backup-${date}"
     bannerImportant "****** Old files are backedup in [${backupDir}] directory ******"
     for entry in $map;
-    do  
+    do
         local outputCheckMapEntry="$(checkMapEntry "${entry}")"
         if [[ "${outputCheckMapEntry}" != "true" ]]; then
             warn "map entry [${entry}] in [${MIGRATION_SYSTEM_YAML_INFO}] is not in correct format, correct format i.e directoryName=fileName"
@@ -3177,7 +3152,7 @@ cleanUpOldFiles () {
         [[ -z "${directoryName}" ]] && warn "Directory name value is empty for [${entry}] in [${MIGRATION_SYSTEM_YAML_INFO}]" && continue
         removeOldFiles "${backupDir}" "${directoryName}" "${fileName}"
         echo "";
-    done 
+    done
 }
 
 startMigration () {
@@ -3263,7 +3238,7 @@ checkArtifactoryVersion () {
     local maxProductVersion="7.0.0"
     local propertyInDocker="ARTIFACTORY_VERSION"
     local property="artifactory.version"
-    
+
     if [[ "${INSTALLER}" ==  "${COMPOSE_TYPE}" ]]; then
         local newfilePath="${APP_DIR}/../.env"
         local oldfilePath="${OLD_DATA_DIR}/etc/artifactory.properties"
@@ -3351,7 +3326,7 @@ getXmlConnectorRelaxedQueryChars () {
     echo -e "${relaxedQueryCharsValue}"
 }
 
-# Updating system.yaml with Connector port 
+# Updating system.yaml with Connector port
 setConnectorPort () {
     local yamlPath="$1"
     local valuePort="$2"
@@ -3502,7 +3477,7 @@ setExtraConnector () {
     if [[ -z "${connectorExtra}" ]]; then
         setSystemValue "${extraConnectorYamlPath}" "${extraConnector}" "${SYSTEM_YAML_PATH}"
         logger "Setting [${extraConnectorYamlPath}] with extra connectors in system.yaml"
-    else    
+    else
         setSystemValue "${extraConnectorYamlPath}" "\"${connectorExtra} ${extraConnector}\"" "${SYSTEM_YAML_PATH}"
         logger "Setting [${extraConnectorYamlPath}] with extra connectors in system.yaml"
     fi
@@ -3515,15 +3490,15 @@ migrateExtraConnectors () {
     local connectorCount="$3"
     local excludeDefaultPort="$4"
     local i="$5"
-    local extraConfig= 
+    local extraConfig=
     local extraConnector=
     if [[ "${excludeDefaultPort}" == "yes" ]]; then
         for ((i = 1 ; i <= "${connectorCount}" ; i++));
-        do  
+        do
             local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
             [[ "${portValue}" != "${DEFAULT_ACCESS_PORT}" && "${portValue}" != "${DEFAULT_RT_PORT}" ]] || continue
             extraConnector=$($LIBXML2_PATH --xpath '//Server/Service/Connector['$i']' ${filePath}/${fileName} 2>/dev/null)
-            setExtraConnector "${EXTRA_CONFIG_YAMLPATH}" "${extraConnector}" 
+            setExtraConnector "${EXTRA_CONFIG_YAMLPATH}" "${extraConnector}"
         done
     else
         extraConnector=$($LIBXML2_PATH --xpath '//Server/Service/Connector['$i']' ${filePath}/${fileName} 2>/dev/null)
@@ -3544,10 +3519,10 @@ migrateConnectorConfig () {
     local connectorSendReasonPhraseYamlPath="$9"
     local connectorRelaxedPathCharsYamlPath="${10}"
     local connectorRelaxedQueryCharsYamlPath="${11}"
-    
+
     # migrate port
     setConnectorPort "${connectorPortYamlPath}" "${portValue}"
-    
+
     # migrate maxThreads
     local maxThreadValue=$(getXmlConnectorMaxThreads "$i" "${filePath}" "${fileName}")
     setConnectorMaxThread "${connectorMaxThreadYamlPath}" "${maxThreadValue}"
@@ -3555,7 +3530,7 @@ migrateConnectorConfig () {
     # migrate sendReasonPhrase
     local sendReasonPhraseValue=$(getXmlConnectorSendReasonPhrase "$i" "${filePath}" "${fileName}")
     setConnectorSendReasonPhrase "${connectorSendReasonPhraseYamlPath}" "${sendReasonPhraseValue}"
-    
+
     # migrate relaxedPathChars
     local relaxedPathCharsValue=$(getXmlConnectorRelaxedPathChars "$i" "${filePath}" "${fileName}")
     setConnectorRelaxedPathChars "${connectorRelaxedPathCharsYamlPath}" "\"${relaxedPathCharsValue}\""
@@ -3587,7 +3562,7 @@ migrateConnectorPort () {
     local maxThreadYamlPath=
     local status=
     for ((i = 1 ; i <= "${connectorCount}" ; i++));
-    do  
+    do
         local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
         local protocolType=$(getXmlConnectorProtocol "$i" "${filePath}" "${fileName}")
         [[ "${protocolType}" == *AJP* ]] && continue
@@ -3607,9 +3582,9 @@ migrateDefaultPortIfAjp () {
     local fileName="$2"
     local connectorCount="$3"
     local defaultPort="$4"
-    
+
     for ((i = 1 ; i <= "${connectorCount}" ; i++));
-    do  
+    do
         local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
         local protocolType=$(getXmlConnectorProtocol "$i" "${filePath}" "${fileName}")
         [[ "${protocolType}" != *AJP* ]] && continue
@@ -3638,7 +3613,7 @@ compareMaxThreads () {
         local acPortValue=$(getXmlConnectorPort "${secondConnectorNode}" "${filePath}" "${fileName}")
         migrateConnectorConfig "${secondConnectorNode}" "${protocolType}" "${acPortValue}" "${AC_PORT_YAMLPATH}" "${AC_MAXTHREADS_YAMLPATH}" "${AC_EXTRACONFIG_YAMLPATH}" "${filePath}" "${fileName}" "${AC_SENDREASONPHRASE_YAMLPATH}"
     else
-        # maxThread is higher in SecondConnector, 
+        # maxThread is higher in SecondConnector,
         # Taking SecondConnector as Artifactory and firstConnector as Access
         local rtPortValue=$(getXmlConnectorPort "${secondConnectorNode}" "${filePath}" "${fileName}")
         migrateConnectorConfig "${secondConnectorNode}" "${protocolType}" "${rtPortValue}" "${RT_PORT_YAMLPATH}" "${RT_MAXTHREADS_YAMLPATH}" "${RT_EXTRACONFIG_YAMLPATH}" "${filePath}" "${fileName}" "${RT_SENDREASONPHRASE_YAMLPATH}" "${RT_RELAXEDPATHCHARS_YAMLPATH}" "${RT_RELAXEDQUERYCHARS_YAMLPATH}"
@@ -3660,7 +3635,7 @@ maxThreadsExistToCompare () {
     local firstnode=fail
 
     for ((i = 1 ; i <= "${connectorCount}" ; i++));
-        do 
+        do
         local protocolType=$(getXmlConnectorProtocol "$i" "${filePath}" "${fileName}")
         if [[ ${protocolType} == *AJP* ]]; then
             # Migrate Connectors
@@ -3682,7 +3657,7 @@ maxThreadsExistToCompare () {
     # maxThreads is set, now compare MaxThreads
     if [[ "${status}" == "success" ]]; then
         compareMaxThreads "${firstConnectorMaxThread}" "${firstConnectorNode}" "${secondConnectorMaxThread}" "${secondConnectorNode}" "${filePath}" "${fileName}"
-    else 
+    else
         # Assume first connector is RT, maxThreads is not set in both connectors
         local rtPortValue=$(getXmlConnectorPort "${firstConnectorNode}" "${filePath}" "${fileName}")
         migrateConnectorConfig "${firstConnectorNode}" "${protocolType}" "${rtPortValue}" "${RT_PORT_YAMLPATH}" "${RT_MAXTHREADS_YAMLPATH}" "${RT_EXTRACONFIG_YAMLPATH}" "${filePath}" "${fileName}" "${RT_SENDREASONPHRASE_YAMLPATH}" "${RT_RELAXEDPATHCHARS_YAMLPATH}" "${RT_RELAXEDQUERYCHARS_YAMLPATH}"
@@ -3722,18 +3697,18 @@ findRtAndAcConnector () {
 
     # get the count of non AJP
     for ((i = 1 ; i <= "${connectorCount}" ; i++));
-    do  
+    do
         local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
         local protocolType=$(getXmlConnectorProtocol "$i" "${filePath}" "${fileName}")
         [[ "${protocolType}" != *AJP* ]]  || continue
         nonAjpCount=$((initialAjpCount+1))
         initialAjpCount="${nonAjpCount}"
     done
-    if [[ "${nonAjpCount}" -eq 1 ]]; then  
+    if [[ "${nonAjpCount}" -eq 1 ]]; then
         # Add the connector found as access and artifactory connectors
         # Mark port as 8040 for access
         for ((i = 1 ; i <= "${connectorCount}" ; i++))
-        do  
+        do
             migrateExtraBasedOnNonAjpCount "${nonAjpCount}" "${filePath}" "${fileName}" "${connectorCount}"  "$i"
             local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
             migrateConnectorConfig "$i" "${protocolType}" "${portValue}" "${RT_PORT_YAMLPATH}" "${RT_MAXTHREADS_YAMLPATH}" "${RT_EXTRACONFIG_YAMLPATH}" "${filePath}" "${fileName}" "${RT_SENDREASONPHRASE_YAMLPATH}" "${RT_RELAXEDPATHCHARS_YAMLPATH}" "${RT_RELAXEDQUERYCHARS_YAMLPATH}"
@@ -3764,7 +3739,7 @@ getCountOfNonAjp () {
     local initialNonAjpCount=0
 
     for ((i = 1 ; i <= "${connectorCount}" ; i++));
-    do  
+    do
         local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
         local protocolType=$(getXmlConnectorProtocol "$i" "${filePath}" "${fileName}")
         [[ "${portValue}" != "${port}" ]] || continue
@@ -3780,23 +3755,23 @@ findAcConnector () {
     local filePath="$1"
     local fileName="$2"
     local connectorCount="$3"
-    
-    # get the count of non AJP 
+
+    # get the count of non AJP
     local nonAjpCount=$(getCountOfNonAjp "${DEFAULT_RT_PORT}" "${connectorCount}" "${filePath}" "${fileName}")
     if [[ "${nonAjpCount}" -eq 1 ]]; then
         # Add the connector found as access connector and mark port as that of connector
         for ((i = 1 ; i <= "${connectorCount}" ; i++))
-        do  
+        do
             migrateExtraBasedOnNonAjpCount "${nonAjpCount}" "${filePath}" "${fileName}" "${connectorCount}" "$i"
             local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
             if [[ "${portValue}" != "${DEFAULT_RT_PORT}" ]]; then
                 migrateConnectorConfig "$i" "${protocolType}" "${portValue}" "${AC_PORT_YAMLPATH}" "${AC_MAXTHREADS_YAMLPATH}" "${AC_EXTRACONFIG_YAMLPATH}" "${filePath}" "${fileName}" "${AC_SENDREASONPHRASE_YAMLPATH}"
-            fi   
+            fi
         done
     elif [[ "${nonAjpCount}" -gt 1 ]]; then
         # Take RT properties into access with 8040
         for ((i = 1 ; i <= "${connectorCount}" ; i++))
-        do  
+        do
             migrateExtraBasedOnNonAjpCount "${nonAjpCount}" "${filePath}" "${fileName}" "${connectorCount}" "$i"
             local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
             if [[ "${portValue}" == "${DEFAULT_RT_PORT}" ]]; then
@@ -3804,8 +3779,8 @@ findAcConnector () {
                 setConnectorPort "${AC_PORT_YAMLPATH}" "${DEFAULT_ACCESS_PORT}"
             fi
         done
-    elif [[ "${nonAjpCount}" -eq 0 ]]; then 
-        # Add RT connector details as access connector and mark port as 8040  
+    elif [[ "${nonAjpCount}" -eq 0 ]]; then
+        # Add RT connector details as access connector and mark port as 8040
         migrateConnectorPort "${filePath}" "${fileName}" "${connectorCount}" "${DEFAULT_RT_PORT}" "${AC_PORT_YAMLPATH}" "${AC_MAXTHREADS_YAMLPATH}" "${AC_EXTRACONFIG_YAMLPATH}" "${AC_SENDREASONPHRASE_YAMLPATH}"
         setConnectorPort "${AC_PORT_YAMLPATH}" "${DEFAULT_ACCESS_PORT}"
         # migrateExtraConnectors
@@ -3818,13 +3793,13 @@ findRtConnector () {
     local filePath="$1"
     local fileName="$2"
     local connectorCount="$3"
-    
-    # get the count of non AJP 
+
+    # get the count of non AJP
     local nonAjpCount=$(getCountOfNonAjp "${DEFAULT_ACCESS_PORT}" "${connectorCount}" "${filePath}" "${fileName}")
     if [[ "${nonAjpCount}" -eq 1 ]]; then
         # Add the connector found as RT connector
         for ((i = 1 ; i <= "${connectorCount}" ; i++))
-        do  
+        do
             migrateExtraBasedOnNonAjpCount "${nonAjpCount}" "${filePath}" "${fileName}" "${connectorCount}" "$i"
             local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
             if [[ "${portValue}" != "${DEFAULT_ACCESS_PORT}" ]]; then
@@ -3834,7 +3809,7 @@ findRtConnector () {
     elif [[ "${nonAjpCount}" -gt 1 ]]; then
         # Take access properties into artifactory with 8081
         for ((i = 1 ; i <= "${connectorCount}" ; i++))
-        do  
+        do
             migrateExtraBasedOnNonAjpCount "${nonAjpCount}" "${filePath}" "${fileName}" "${connectorCount}" "$i"
             local portValue=$(getXmlConnectorPort "$i" "${filePath}" "${fileName}")
             if [[ "${portValue}" == "${DEFAULT_ACCESS_PORT}" ]]; then
@@ -3842,7 +3817,7 @@ findRtConnector () {
                 setConnectorPort "${RT_PORT_YAMLPATH}" "${DEFAULT_RT_PORT}"
             fi
         done
-    elif [[ "${nonAjpCount}" -eq 0 ]]; then   
+    elif [[ "${nonAjpCount}" -eq 0 ]]; then
         # Add access connector details as RT connector and mark as ${DEFAULT_RT_PORT}
         migrateConnectorPort "${filePath}" "${fileName}" "${connectorCount}" "${DEFAULT_ACCESS_PORT}" "${RT_PORT_YAMLPATH}" "${RT_MAXTHREADS_YAMLPATH}" "${RT_EXTRACONFIG_YAMLPATH}" "${RT_SENDREASONPHRASE_YAMLPATH}" "${RT_RELAXEDPATHCHARS_YAMLPATH}" "${RT_RELAXEDQUERYCHARS_YAMLPATH}"
         setConnectorPort "${RT_PORT_YAMLPATH}" "${DEFAULT_RT_PORT}"
@@ -3872,7 +3847,7 @@ setListenerConnector () {
     local fileName="$2"
     local listenerCount="$3"
     for ((i = 1 ; i <= "${listenerCount}" ; i++))
-    do 
+    do
         local listenerConnector=$($LIBXML2_PATH --xpath '//Server/Listener['$i']' ${filePath}/${fileName} 2>/dev/null)
         local listenerClassName=$($LIBXML2_PATH --xpath '//Server/Listener['$i']/@className' ${filePath}/${fileName} 2>/dev/null | awk -F"=" '{print $2}' | tr -d '"')
         if [[ "${listenerClassName}" == *Apr* ]]; then
@@ -3910,7 +3885,7 @@ xmlMigrateOperation () {
         return
     fi
     addTomcatServerListeners "${filePath}" "${fileName}" "${listenerCount}"
-    # Migrate RT default port from connectors 
+    # Migrate RT default port from connectors
     migrateConnectorPort "${filePath}" "${fileName}" "${connectorCount}" "${DEFAULT_RT_PORT}" "${RT_PORT_YAMLPATH}" "${RT_MAXTHREADS_YAMLPATH}" "${RT_EXTRACONFIG_YAMLPATH}" "${RT_SENDREASONPHRASE_YAMLPATH}" "${RT_RELAXEDPATHCHARS_YAMLPATH}" "${RT_RELAXEDQUERYCHARS_YAMLPATH}"
     # Migrate to extra if RT default ports are AJP
     migrateDefaultPortIfAjp "${filePath}" "${fileName}" "${connectorCount}" "${DEFAULT_RT_PORT}"
@@ -3931,7 +3906,7 @@ xmlMigrateOperation () {
         # Only RT default port found,find AC connector
         logger "Found Artifactory default 8081 port"
         findAcConnector "${filePath}" "${fileName}" "${connectorCount}"
-    elif [[ "${AC_DEFAULTPORT_STATUS}" == "fail" && "${RT_DEFAULTPORT_STATUS}" == "fail" ]]; then    
+    elif [[ "${AC_DEFAULTPORT_STATUS}" == "fail" && "${RT_DEFAULTPORT_STATUS}" == "fail" ]]; then
         # RT and AC default port not found, find connector
         logger "Artifactory 8081 and Access 8040 default port are not found"
         findRtAndAcConnector "${filePath}" "${fileName}" "${connectorCount}"
@@ -4007,7 +3982,7 @@ migrateXmlFile () {
         xmlMigrateOperation "${sourceFilePath}" "${fileName}" "${connectorCount}" "${listenerCount}"
     else
         logger "File [${fileName}] is not found in path [${sourceFilePath}] to migrate"
-    fi   
+    fi
 }
 
 compareArtifactoryUser () {
@@ -4089,7 +4064,7 @@ defaultPropertyMigrate () {
     local oldPropertyValue=
     local newPropertyValue=
     local check=false
-    
+
     local targetDataDir=
 
     local yamlPath=$(getFirstEntry "${entry}")
@@ -4135,7 +4110,7 @@ migrateDefaultFile () {
     local targetFilePath=
     local sourceFile=
     local targetFile=
-    
+
     retrieveYamlValue "migration.defaultFile" "defaultFile" "Skip"
     defaultFile="${YAML_VALUE}"
     if [[ -z "${defaultFile}" ]]; then
@@ -4263,18 +4238,18 @@ _createBackupOfLogBackDir () {
         effectiveUser="${JF_USER}"
         effectiveGroup="${JF_USER}"
     elif [[ "${INSTALLER}" == "${DEB_TYPE}" || "${INSTALLER}" == "${RPM_TYPE}" ]]; then
-        effectiveUser="${USER_TO_CHECK}" 
+        effectiveUser="${USER_TO_CHECK}"
         effectiveGroup="${GROUP_TO_CHECK}"
     fi
     removeSoftLinkAndCreateDir "${backupDir}/logbackXmlFiles" "${effectiveUser}" "${effectiveGroup}" "yes"
-    removeSoftLinkAndCreateDir "${backupDir}/logbackXmlFiles/access" "${effectiveUser}" "${effectiveGroup}" "yes" 
+    removeSoftLinkAndCreateDir "${backupDir}/logbackXmlFiles/access" "${effectiveUser}" "${effectiveGroup}" "yes"
     removeSoftLinkAndCreateDir "${backupDir}/logbackXmlFiles/artifactory" "${effectiveUser}" "${effectiveGroup}" "yes"
     removeFileOperation "${backupDir}/logbackXmlFiles/access" "${accessLogbackFile}"
     removeFileOperation "${backupDir}/logbackXmlFiles/artifactory" "${artiLogbackFile}"
 }
 
 backupFiles_hook () {
-    local backupDirectory="$1" 
+    local backupDirectory="$1"
     _createBackupOfLogBackDir "${backupDirectory}"
 }
 

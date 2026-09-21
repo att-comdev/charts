@@ -1,7 +1,142 @@
 # JFrog Xray Chart Changelog
 All changes to this chart will be documented in this file.
 
-## [103.124.21] - Jun 13, 2025
+## [103.150.33] - Jun 26, 2026
+* Fix `wait-for-rabbitmq-replicas-quorum` init container exposing RabbitMQ credentials in pod logs due to bash trace mode (`-x`).
+* Added support for the rabbitmq `quorum_queue_non_voters` feature flag and increased `max_message_size` to 128 MB.
+* Update valkey.kubectl.image.repository and valkey.kubectl.image.tag to `echohq/kubectl:1.35.6`
+* Added optional per-service `kedaJobs` overrides that inherit from `splitXraytoSeparateDeployments.kedaJobs`. Setting `<service>.kedaJobs` to `true` or `false` overrides the global flag for that service; leaving it unset or `null` inherits the global value.
+* Added `.Values.jasexposures.exitOnIdleTimeToWait` and `.Values.jascontextual.exitOnIdleTimeToWait` to configure `JF_SHARED_EXIT_ON_IDLE_TIME_TO_WAIT` separately for each of those KEDA ScaledJobs (default `900`).
+* **Valkey `maxmemory` and `maxmemory-policy` are now set by the sizing profiles**
+
+  Valkey shipped without a `maxmemory`, which leaves the dataset unbounded: rather than evicting, a Valkey node grows until it reaches its container memory limit and is OOMKilled by the kernel. With Sentinel that costs a failover, and the replacement node fills up the same way.
+
+* **Breaking change: Valkey Sentinel enabled by default — the Valkey StatefulSet and its PVCs are replaced**
+
+  What changed: Valkey now runs in replication + Sentinel (HA) mode — `valkey.architecture: replication`, `valkey.replica.replicaCount: 3`, `valkey.sentinel.enabled: true`. Chart versions up to and including `103.143.0` ran `valkey.architecture: standalone` with `valkey.replica.replicaCount: 0`.
+
+  Who is affected: only environments that already have `valkey.enabled: true` deployed. Valkey is disabled by default.
+
+  Standalone mode deploys a single StatefulSet `<release>-valkey-primary`; with Sentinel the chart deploys `<release>-valkey-node` with all nodes in one StatefulSet. Because the name differs, `helm upgrade` creates the new StatefulSet and removes the old one instead of updating it — so the upgrade itself does not fail, but **the PVCs are recreated rather than migrated**. A StatefulSet's `volumeClaimTemplates` is immutable, so the claims cannot be carried across the replacement: the new StatefulSet provisions its own `valkey-data-<release>-valkey-node-<ordinal>` PVCs, one per node, and `valkey-data-<release>-valkey-primary-0` is neither reused nor deleted.
+
+  Two consequences:
+
+  * **The cached data is discarded.** Valkey here only backs the catalog cache, so it repopulates on demand and no action is required.
+  * **The old PVC is left behind.** StatefulSet PVCs carry no `ownerReferences`, so deleting the StatefulSet does not delete them and nothing reclaims them automatically — the volume stays allocated until removed by hand. After the upgrade:
+    ```shell
+    kubectl get pvc -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace> -o name | grep -E '/valkey-data-.*-valkey-(primary|replicas)-'
+
+    kubectl get pvc -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace> -o name | grep -E '/valkey-data-.*-valkey-(primary|replicas)-' \
+      | xargs -r kubectl delete --namespace <namespace>
+    ```
+
+  Also note that storage goes from one Valkey PVC to one per node (three by default), so confirm the StorageClass can provision that before upgrading.
+* **Breaking change: Valkey PVC size default increased from `1Gi` to `200Gi`**
+
+  What changed: `valkey.primary.persistence.size` and `valkey.replica.persistence.size` both moved from `1Gi` to `200Gi`. With Sentinel enabled — the default since `103.150.33` — all Valkey nodes run in one StatefulSet whose PVC size comes from `valkey.replica.persistence.size`; `valkey.primary.persistence.size` has no effect in that mode.
+
+  Who is affected: only environments that already have `valkey.enabled: true` deployed. Fresh installs with `valkey.enabled: true` create Valkey PVCs at 200Gi and need no extra steps; default chart installs leave Valkey disabled and create no Valkey PVCs.
+
+  Why an upgrade needs a manual step: a PVC size lives in the StatefulSet's `volumeClaimTemplates`, and Kubernetes treats that field as immutable once the StatefulSet exists, so the StatefulSet has to be replaced for the new size to take effect. Where the StatefulSet keeps its name, `helm upgrade` would otherwise fail with:
+  ```text
+  Forbidden: updates to statefulset spec for fields other than 'replicas', 'ordinals', 'template', 'updateStrategy', 'persistentVolumeClaimRetentionPolicy' and 'minReadySeconds' are forbidden
+  ```
+
+  On an upgrade of an existing `valkey.enabled: true` release, the chart stops with the steps below printed instead.
+
+  **Step 1 — See which Valkey objects the release has.** The object names depend on the architecture the release was deployed with, so discover them rather than assuming a layout or a replica count. Filtering on the `valkey-data-` prefix keeps Sentinel's `sentinel-data` PVCs out of the resize — they carry identical labels, hold Sentinel state rather than cache, and must be left alone.
+  ```shell
+  kubectl get statefulset -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace> -o name
+  kubectl get pvc -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace> -o name | grep '/valkey-data-'
+  ```
+
+  Each command in the following steps re-runs that lookup and pipes it into `kubectl`. Do not collect the list into a shell variable and pass it unquoted — zsh does not split it into separate arguments, and `kubectl` rejects it with `arguments in resource/name form may not have more than one slash`.
+
+  Both must return something before continuing. The StatefulSet name tells you which case you are in:
+
+  | StatefulSet | Deployed from | PVCs | Use |
+  |---|---|---|---|
+  | `<release>-valkey-primary` (and `-valkey-replicas`) | 103.143.x or earlier — `architecture: standalone`, `replicaCount: 0` | `valkey-data-<release>-valkey-primary-0` | Step 3b |
+  | `<release>-valkey-node` | 103.150.x or later — replication + Sentinel | `valkey-data-<release>-valkey-node-0` … `-<replicaCount - 1>` | Step 3a or 3b |
+
+  In the first case this upgrade also moves the release to the Sentinel layout, whose StatefulSet is named `<release>-valkey-node`. Because that is a different name, Helm creates it and removes the old StatefulSet, and it provisions its own PVCs at 200Gi — the old `valkey-data` PVCs are not reused, and StatefulSet PVCs carry no `ownerReferences`, so nothing reclaims them automatically. Step 3b deletes them.
+
+  **Step 2 — Check whether volume expansion is enabled in the StorageClass of the Valkey PVCs**
+  ```shell
+  kubectl get pvc -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace> -o name | grep '/valkey-data-' \
+    | xargs -r kubectl get --namespace <namespace> -o custom-columns=NAME:.metadata.name,SIZE:.spec.resources.requests.storage,CLASS:.spec.storageClassName
+
+  kubectl get storageclass <storage-class> -o jsonpath='{.allowVolumeExpansion}'
+  ```
+
+  If the SIZE column already reads `200Gi`, there is nothing to resize — skip to step 4.
+
+  **Step 3 — Replace or expand the PVCs**
+
+  3a. Expand in place — keeps the cached data. Only for a `<release>-valkey-node` StatefulSet **and** `allowVolumeExpansion: true`. Patching PVCs that belong to a `-valkey-primary` / `-valkey-replicas` StatefulSet has no effect on this upgrade: the new Sentinel StatefulSet creates its own PVCs, and the patched ones are left behind — stuck part-expanded if the StorageClass has no resizer.
+  ```shell
+  kubectl delete statefulset -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace>
+
+  kubectl get pvc -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace> -o name | grep '/valkey-data-' \
+    | xargs -r -I{} kubectl patch {} --namespace <namespace> --type=json -p '[{"op": "replace", "path": "/spec/resources/requests/storage", "value": "200Gi"}]'
+  ```
+
+  3b. Replace — discards the cache, and works for either layout on any StorageClass. Valkey here only backs the catalog cache, so its data is disposable and repopulates on demand. Delete the StatefulSet before the PVCs: while its pods are running, PVC deletion blocks on the in-use protection finalizer.
+  ```shell
+  kubectl delete statefulset -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace>
+
+  kubectl get pvc -l app.kubernetes.io/name=valkey,app.kubernetes.io/instance=<release> --namespace <namespace> -o name | grep '/valkey-data-' \
+    | xargs -r kubectl delete --namespace <namespace>
+  ```
+
+  **Step 4 — REQUIRED: add this to your custom values file.** The upgrade stays blocked until it is present, and it must stay there for all future upgrades.
+  ```yaml
+  valkeyPvcResizeAcknowledged: true
+  ```
+
+  **Step 5 — Run the upgrade again**
+  ```shell
+  helm upgrade <release> ... --namespace <namespace>
+  ```
+
+  Already on `200Gi`, or already done steps 1-3? Then only steps 4 and 5 are needed.
+
+## [103.148.0] - Jun 25, 2026
+* Update postgresql tag version to `17.10.0-debian`
+* **Breaking changes**
+* Changed postgresql.image.repository to `echohq/postgres`
+* Update rabbitmq.migration.image.repository and rabbitmq.migration.image.tag to `echohq/kubectl:1.35.6`
+
+## [103.143.0] - Mar 17, 2026
+* Add support to set observability tag from global.versions
+
+## [103.141.0] - TBD
+* Update postgresql tag version to `17.8.0-debian`
+* Added `.Values.xray.metrics.enabled` flag to expose Xray metrics.
+
+## [103.140.0] - Feb 13, 2026
+* Remove support for panoramic service.
+
+## [103.137.0] - Dec 23, 2025
+* Optimized xray pre upgrade hook
+* Fix RabbitMQ post-update hook fails during upgrade due to non-replicated 'aliveness-test' queue
+* Removed `.Values.xray.openMetrics.enabled` flag to remove support for metrics.
+
+## [103.136.0] - Dec 09, 2025
+* Added support for the environment variable `JF_SHARED_NODE_POD_IP`. Its value will be used for `shared.node.ip` if a specific `shared.node.ip` is not provided
+
+## [103.131.0] - Sep 22, 2025
+* Add existingContent queues to keda - Xray should scale up replicas based on existingContent queues size
+* Add env variable `JF_SHARED_NODE_IP` to router container
+* Add support for Xray full split pod. Enabling this setting will divide the Xray pod into multiple deployments: xray-server, xray-indexer, xray-persist, xray-analysis, xray-policyenforcer, xray-sbom
+
+
+## [103.130.0] - Sep 9, 2025
+* **Important changes**
+* Update postgresql tag version to `17.6.0-debian-12-r2`
+* Set resourcesPreset to none for bitnami charts
+
+## [103.124.0] - Jun 13, 2025
 * Fix the xray xsmall sizing issue that caused problems with DB sync.
 * Added extra validation checks for quorum queues
 * Added Rabbitmq 4 validation checks
@@ -273,7 +408,7 @@ All changes to this chart will be documented in this file.
 
 ## [103.37.0] - Nov 26, 2021
 * Fixed incorrect permission for filebeat.yaml [GH-1521](https://github.com/jfrog/charts/issues/1521)
-* Moved router.topology.local.requireqservicetypes from system.yaml to router as environment variable 
+* Moved router.topology.local.requireqservicetypes from system.yaml to router as environment variable
 * Updated initContainerImage to `jfrog/ubi-minimal:8.5-204`
 * Updated Observability version to `1.1.4`
 * Updated router version to `7.28.2`
@@ -337,8 +472,8 @@ All changes to this chart will be documented in this file.
 * Fix STS name in hpa
 
 ## [8.0.0] - April 22, 2021
-* **Breaking change:** 
-* Increased default postgresql persistence  size to `300Gi` 
+* **Breaking change:**
+* Increased default postgresql persistence  size to `300Gi`
 * Update postgresql tag version to `13.2.0-debian-10-r55`
 * Update postgresql chart version to `10.3.18` in chart.yaml - [10.x Upgrade Notes](https://github.com/bitnami/charts/tree/master/bitnami/postgresql#to-1000)
 * If this is a new deployment or you already use an external database (`postgresql.enabled=false`), these changes **do not affect you**!
@@ -587,7 +722,7 @@ All changes to this chart will be documented in this file.
 * If this is an upgrade and you are using the default PostgreSQL (`postgresql.enabled=true`), you need to pass postgresql.image.tag=9.6.18-debian-10-r7 and databaseUpgradeReady=true
 
 ## [3.5.1] - Jun 25, 2020
-* Added prestartcommand to router container to match same mechanism in all other xray containers 
+* Added prestartcommand to router container to match same mechanism in all other xray containers
 
 ## [3.5.0] - Jun 22, 2020
 * Update Xray to version `3.5.2` - https://www.jfrog.com/confluence/display/JFROG/Xray+Release+Notes#XrayReleaseNotes-Xray3.5.2
@@ -638,7 +773,7 @@ All changes to this chart will be documented in this file.
 * Bump RabbitMQ-HA chart to v1.44.2
 
 ## [3.1.1] - April 13, 2020
-* Updated helm v3 commands  
+* Updated helm v3 commands
 
 ## [3.1.0] - April 10, 2020
 * Use dependency charts from `https://charts.bitnami.com/bitnami`
@@ -694,7 +829,7 @@ All changes to this chart will be documented in this file.
 * Add an annotation with the checksum of the `system.yaml` file to make sure the pods restart after a configuration change
 
 ## [3.0.13] - Feb 26, 2020
-* Update Xray to version `3.2.0` 
+* Update Xray to version `3.2.0`
 
 ## [3.0.12] - Feb 24, 2020
 * Update Xray to version `3.0.1`
@@ -731,7 +866,7 @@ All changes to this chart will be documented in this file.
 * Fix the Xray probes path
 
 ## [1.2.8] - Nov 21, 2019
-* Make the Xray probes customisable 
+* Make the Xray probes customisable
 
 ## [1.2.7] - Nov 21, 2019
 * Prevent probes failing on 403 (Forbidden) - fixes
@@ -758,7 +893,7 @@ All changes to this chart will be documented in this file.
 * Update Xray version to 2.10.0
 
 ## [1.1.1] - Sep 26, 2019
-* Add support for running custom init containers before the predefined init containers using `common.customInitContainersBegin` 
+* Add support for running custom init containers before the predefined init containers using `common.customInitContainersBegin`
 
 ## [1.1.0] - Sep 3, 2019
 * Update Xray version to 2.9.0
@@ -835,11 +970,11 @@ All changes to this chart will be documented in this file.
 * Move `skipEntLicCheckForCloud: true` config to be part of default Xray config
 
 ## [0.12.2] - Apr 10, 2019
-* Added support for customizing the xray_config.yaml file using a configmap 
+* Added support for customizing the xray_config.yaml file using a configmap
 
 ## [0.12.1] - Apr 9, 2019
-* Added Xray server service annotations 
-  
+* Added Xray server service annotations
+
 ## [0.12.0] - Apr 9, 2019
 * Updated Xray version to 2.8.0
 
