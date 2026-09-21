@@ -25,6 +25,5 @@ This chart provides a common template helpers which can be used to develop new c
 - Helm 3.2.0+
 
 ## Acknowledgement
- 
+
 This chart is forked from bitnami [charts](https://github.com/bitnami/charts/tree/main/bitnami/common)
- 

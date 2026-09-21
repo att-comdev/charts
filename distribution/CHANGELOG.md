@@ -1,7 +1,34 @@
 # JFrog Distribution Chart Changelog
 All changes to this project chart be documented in this file.
 
-## [102.33.2] - Jul 16, 2025
+## [102.89.0] - Jul 21, 2026
+* Upgraded postgres image tag version to `17.10-helm-20260716`
+
+## [102.41.0] - Jun 11, 2026
+* Switch initContainer image from ubi-minimal to jfrog/echo-mini
+* Run container shell scripts (observability container command and logger sidecars) with `/bin/bash` instead of `/bin/sh`, since the new echo images are Debian-based (`/bin/sh` is dash) and these scripts use bash-only syntax
+
+## [102.37.0] - Mar 20, 2026
+* Upgrade postgres image version to `17.10` (`17.10-helm`)
+* Migrate bundled postgres image from `bitnami/postgresql` to `echohq/postgres`
+* Removed Redis - no longer part of Distribution and updated readme
+
+## [102.35.0] - Dec 02, 2025
+* Added support for the environment variable `JF_SHARED_NODE_POD_IP`. Its value will be used for `shared.node.ip` if a specific `shared.node.ip` is not provided
+
+## [102.34.0] - Sep 22, 2025
+* **Important changes**
+* Added min kubeVersion ">= 1.21.0-0" in chart.yaml
+* Upgrade postgres chart version to `16.7.26`
+* Upgrade postgres image to `17.6.0-debian-12-r2`
+* Added `global.security.allowInsecureImages=true` Enables skipping image verification (applies only to Bitnami chart images)
+* Added image digest support for the distribution chart. This can also be configured at the global level using `global.digests`
+* Added image digest support for the distribution chart. This can also be configured at the global level using `global.digests`
+* Added support for `global.verisons.observability` and `global.verisons.redis`
+* Added support for `global.digests`
+* Fix a newline issue with customSecrets [GH-2036](https://github.com/jfrog/charts/issues/2036)
+
+## [102.32.0] - Jul 16, 2025
 * Improved `distribution.extraEnvironmentVariables` to support Pod fields as values [GH-1814](https://github.com/jfrog/charts/issues/1814)
 
 ## [102.30.0] - Mar 27, 2025
@@ -243,7 +270,7 @@ All changes to this project chart be documented in this file.
 * Update busybox tag version to `1.32.1`
 
 ## [7.4.0] - Feb 08, 2021
-* Support for custom certificates using secrets 
+* Support for custom certificates using secrets
 * **Important:** Switched docker images download from `docker.bintray.io` to `releases-docker.jfrog.io`
 * Update alpine tag version to `3.13.1`
 * Update router version to `7.12.6`
@@ -379,7 +406,7 @@ All changes to this project chart be documented in this file.
 * Add support for existingSecret for redis-password
 
 ## [5.1.1] - April 10, 2020
-* Update README with helm v3 commands 
+* Update README with helm v3 commands
 
 ## [5.1.0] - April 10, 2020
 * Use dependency charts from `https://charts.bitnami.com/bitnami`
@@ -411,10 +438,10 @@ All changes to this project chart be documented in this file.
 * Add an annotation with the checksum of the `system.yaml` file to make sure the pods restart after a configuration change
 
 ## [5.0.12] - Feb 26, 2020
-* Update Distribution to version `2.2.0` 
+* Update Distribution to version `2.2.0`
 
 ## [5.0.11] - Feb 24, 2020
-* Update Distribution to version `2.0.3` 
+* Update Distribution to version `2.0.3`
 
 ## [3.6.0] - Feb 16, 2020
 * Add support for distributor `customVolumeMounts` and move `customVolumes` to `common`
@@ -500,7 +527,7 @@ All changes to this project chart be documented in this file.
   * If in HA (replicaCount > 1)
     * Scale down **existing deployment** to 1 with `helm upgrade .... --set replicaCount=1 ....`.
     * Once upgraded and new version is running, scale back up to the original size.
-    
+
 ## [2.1.2] - Jan 24, 2019
 * Added support for `distribution.customInitContainers` to create custom init containers for Distribution pod
 
@@ -509,7 +536,7 @@ All changes to this project chart be documented in this file.
 
 ## [2.1.0] - Jan 13, 2019
 * Update Distribution version 1.5.0
-* Remove MongoDB completely. This means an upgrade to this version must go through version 1.4.0 (chart version 2.0.0)! 
+* Remove MongoDB completely. This means an upgrade to this version must go through version 1.4.0 (chart version 2.0.0)!
 
 ## [2.0.0] - Dec 17, 2018
 * Update Distribution version 1.4.0

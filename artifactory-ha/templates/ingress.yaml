@@ -1,8 +1,10 @@
 {{- if .Values.ingress.enabled -}}
-{{- $serviceName := include "artifactory-ha.fullname" . -}}
-{{- $servicePort := .Values.artifactory.externalPort -}}
+{{- $useNginxBackend := eq .Values.ingress.backendService "nginx" -}}
+{{- $serviceName := ternary (include "artifactory-ha.nginx.fullname" .) (include "artifactory-ha.fullname" .) $useNginxBackend -}}
+{{- $nginxBackendPort := .Values.ingress.nginxBackendPort | default .Values.nginx.http.externalPort -}}
+{{- $servicePort := ternary $nginxBackendPort .Values.artifactory.externalPort $useNginxBackend -}}
+{{- $artifactoryServicePort := ternary $nginxBackendPort .Values.artifactory.externalArtifactoryPort $useNginxBackend -}}
 {{- $serviceRTFSName := include "rtfs.fullname" . -}}
-{{- $artifactoryServicePort := .Values.artifactory.externalArtifactoryPort -}}
 {{- $ingressNameArtifactory := default ( include "artifactory-ha.fullname" . ) .Values.ingress.name -}}
 {{- if .Values.ingress.hosts }}
   {{- range $index, $host := .Values.ingress.hosts }}
@@ -10,7 +12,7 @@
     {{- $annotationName := printf "annotations%d" ( add1 $index ) -}}
     {{- if $.Capabilities.APIVersions.Has "networking.k8s.io/v1" }}
 apiVersion: networking.k8s.io/v1
-    {{- else if .Capabilities.APIVersions.Has "networking.k8s.io/v1beta1" }}
+    {{- else if $.Capabilities.APIVersions.Has "networking.k8s.io/v1beta1" }}
 apiVersion: networking.k8s.io/v1beta1
     {{- else }}
 apiVersion: extensions/v1beta1
@@ -59,7 +61,7 @@ spec:
               name: {{ $serviceName }}
               port:
                 number: {{ $servicePort }}
-        {{- if not $.Values.ingress.disableRouterBypass }}
+        {{- if and (not $useNginxBackend) (not $.Values.ingress.disableRouterBypass) }}
         - path: {{ $.Values.ingress.artifactoryPath }}
           pathType: {{ $.Values.ingress.pathType | default "ImplementationSpecific" }}
           backend:
@@ -67,6 +69,11 @@ spec:
               name: {{ $serviceName }}
               port:
                 number: {{ $artifactoryServicePort }}
+        {{- end }}
+        {{- with $.Values.ingress.additionalDirectRoutes }}
+        {{- range ternary . (list .) (kindIs "slice" .) }}
+{{ tpl . $ | indent 8 }}
+        {{- end }}
         {{- end }}
     {{- else }}
   - host: {{ $host | quote }}
@@ -76,10 +83,12 @@ spec:
           backend:
             serviceName: {{ $serviceName }}
             servicePort: {{ $servicePort }}
+        {{- if and (not $useNginxBackend) (not $.Values.ingress.disableRouterBypass) }}
         - path: {{ $.Values.ingress.artifactoryPath }}
           backend:
             serviceName: {{ $serviceName }}
             servicePort: {{ $artifactoryServicePort }}
+        {{- end }}
     {{- end -}}
     {{- with $.Values.ingress.additionalRules }}
 {{ tpl . $ | indent 2 }}
@@ -88,6 +97,7 @@ spec:
   tls:
 {{ toYaml $.Values.ingress.tls | indent 4 }}
     {{- end }}
+---
   {{- end }}
 {{- end }}
 
