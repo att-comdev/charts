@@ -1,4 +1,4 @@
-{{- if include "nginx.httpsEffective" . }}
+{{- if .Values.nginx.https.enabled }}
 ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3;
 ssl_certificate  {{ .Values.nginx.persistence.mountPath }}/ssl/tls.crt;
 ssl_certificate_key  {{ .Values.nginx.persistence.mountPath }}/ssl/tls.key;
@@ -27,34 +27,32 @@ upstream artifactory {
 ## server configuration
 server {
 {{- if .Values.nginx.internalPortHttps }}
-{{- if include "nginx.httpsEffective" . }}
 {{- if .Values.nginx.singleStackIPv6Cluster }}
-listen [::]:{{ .Values.nginx.internalPortHttps }} {{ if .Values.nginx.httpsUseProxyProtocol }}proxy_protocol{{ end }} ssl;
+listen [::]:{{ .Values.nginx.internalPortHttps }} ssl;
 {{- else -}}
-listen {{ .Values.nginx.internalPortHttps }} {{ if .Values.nginx.httpsUseProxyProtocol }}proxy_protocol{{ end }} ssl;
-{{- end }}
+listen {{ .Values.nginx.internalPortHttps }} ssl;
 {{- end }}
 {{- else -}}
-{{- if include "nginx.httpsEffective" . }}
+{{- if .Values.nginx.https.enabled }}
 {{- if .Values.nginx.singleStackIPv6Cluster }}
-listen [::]:{{ .Values.nginx.https.internalPort }} {{ if .Values.nginx.httpsUseProxyProtocol }}proxy_protocol{{ end }} ssl;
+listen [::]:{{ .Values.nginx.https.internalPort }} ssl;
 {{- else -}}
-listen {{ .Values.nginx.https.internalPort }} {{ if .Values.nginx.httpsUseProxyProtocol }}proxy_protocol{{ end }} ssl;
+listen {{ .Values.nginx.https.internalPort }} ssl;
 {{- end }}
 {{- end }}
 {{- end }}
 {{- if .Values.nginx.internalPortHttp }}
 {{- if .Values.nginx.singleStackIPv6Cluster }}
-listen [::]:{{ .Values.nginx.internalPortHttp }} {{ if .Values.nginx.httpUseProxyProtocol }}proxy_protocol{{ end }};
+listen [::]:{{ .Values.nginx.internalPortHttp }};
 {{- else -}}
-listen {{ .Values.nginx.internalPortHttp }} {{ if .Values.nginx.httpUseProxyProtocol }}proxy_protocol{{ end }};
+listen {{ .Values.nginx.internalPortHttp }};
 {{- end }}
 {{- else -}}
 {{- if .Values.nginx.http.enabled }}
 {{- if .Values.nginx.singleStackIPv6Cluster }}
-listen [::]:{{ .Values.nginx.http.internalPort }} {{ if .Values.nginx.httpUseProxyProtocol }}proxy_protocol{{ end }};
+listen [::]:{{ .Values.nginx.http.internalPort }};
 {{- else -}}
-listen {{ .Values.nginx.http.internalPort }} {{ if .Values.nginx.httpUseProxyProtocol }}proxy_protocol{{ end }};
+listen {{ .Values.nginx.http.internalPort }};
 {{- end }}
 {{- end }}
 {{- end }}
@@ -71,14 +69,7 @@ if ( $scheme = "http" ) {
 ## Application specific logs
 ## access_log /var/log/nginx/artifactory-access.log timing;
 ## error_log /var/log/nginx/artifactory-error.log;
-
-{{- if .Values.nginx.portInRedirect }}
-port_in_redirect {{ .Values.nginx.portInRedirect }};
-{{- end }}
-{{- if .Values.nginx.absoluteRedirect }}
-absolute_redirect {{ .Values.nginx.absoluteRedirect }};
-{{- end }}
-
+rewrite ^/artifactory/?$ / redirect;
 if ( $repo != "" ) {
   rewrite ^/(v1|v2)/(.*) /artifactory/api/docker/$repo/$1/$2 break;
 }
@@ -89,11 +80,7 @@ location / {
   proxy_read_timeout  900;
   proxy_pass_header   Server;
   proxy_cookie_path   ~*^/.* /;
-  {{- if .Values.nginx.preserveEncodedSlashes }}
-  proxy_pass          {{ include "artifactory-ha.scheme" . }}://router$request_uri;
-  {{- else }}
   proxy_pass          {{ include "artifactory-ha.scheme" . }}://router/;
-  {{- end }}
   proxy_set_header    Connection "";
   {{- if .Values.nginx.service.ssloffload}}
   {{- if .Values.nginx.service.ssloffloadForceHttps}}
@@ -122,17 +109,9 @@ location / {
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   location /artifactory/ {
     if ( $request_uri ~ ^/artifactory/(.*)$ ) {
-      {{- if .Values.nginx.preserveEncodedSlashes }}
-      proxy_pass       http://artifactory$request_uri;
-      {{- else }}
       proxy_pass       http://artifactory/artifactory/$1;
-      {{- end }}
     }
-    {{- if .Values.nginx.preserveEncodedSlashes }}
-    proxy_pass         http://artifactory$request_uri;
-    {{- else }}
     proxy_pass         http://artifactory/artifactory/;
-    {{- end }}
   }
   location /pipelines/ {
     proxy_http_version 1.1;
@@ -146,7 +125,4 @@ location / {
     {{- end }}
   }
 }
-{{- if .Values.nginx.customServerSnippet }}
-{{ tpl .Values.nginx.customServerSnippet . }}
-{{- end }}
 }

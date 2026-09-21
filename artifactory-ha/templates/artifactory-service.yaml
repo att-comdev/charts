@@ -9,6 +9,9 @@ metadata:
     component: {{ .Values.artifactory.name }}
     heritage: {{ .Release.Service }}
     release: {{ .Release.Name }}
+    {{- with .Values.artifactory.node.labels }}
+{{ toYaml .| indent 4 }}
+    {{- end }}
 {{- if .Values.artifactory.service.annotations }}
   annotations:
 {{ toYaml .Values.artifactory.service.annotations | indent 4 }}
@@ -43,7 +46,7 @@ spec:
     targetPort: {{ .Values.artifactory.internalArtifactoryPort }}
     protocol: TCP
     name: http-artifactory
-  {{- with .Values.artifactory.primary.javaOpts.jmx }}
+  {{- with .Values.artifactory.node.javaOpts.jmx }}
   {{- if .enabled }}
   - port: {{ .port }}
     targetPort: {{ .port }}
@@ -55,7 +58,11 @@ spec:
   {{- end }}
   {{- end }}
   selector:
+{{- if eq (int .Values.artifactory.node.replicaCount) 0 }}
     role: {{ template "artifactory-ha.primary.name" . }}
+{{- else if eq .Values.artifactory.service.pool "members" }}
+    role: {{ template "artifactory-ha.node.name" . }}
+{{- end }}
     app: {{ template "artifactory-ha.name" . }}
     component: "{{ .Values.artifactory.name }}"
     release: {{ .Release.Name }}

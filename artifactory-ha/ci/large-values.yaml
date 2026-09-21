@@ -10,7 +10,6 @@ postgresql:
       enabled: false
 artifactory:
   masterKey: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
-  joinKey: EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE
   persistence:
     enabled: false
   database:

@@ -1,4 +1,4 @@
-{{- if and .Values.ingressGrpc.enabled (not .Values.ingressGrpc.enableServiceOnly) -}}
+{{- if .Values.ingressGrpc.enabled -}}
 {{- $serviceName := include "artifactory.serviceGrpc.fullname" . -}}
 {{- $servicePort := .Values.artifactory.externalPort -}}
 {{- $ingressName := include "artifactory.ingressGrpc.fullname" . -}}

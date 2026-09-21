@@ -1,9 +1,4 @@
 {{- if .Values.rtfs.enabled -}}
-{{- if or
-    (and (not .Values.rtfs.database.type) (ne .Values.database.type "postgresql") (not (empty .Values.database.type)))
-    (and .Values.rtfs.database.type (ne .Values.rtfs.database.type "postgresql")) }}
-    {{- fail "\n RTFS requires PostgreSQL (database.type when shared, rtfs.database.type when dedicated). Or disable RTFS." }}
-{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,13 +29,8 @@ spec:
     metadata:
       annotations:
       {{- if not .Values.artifactory.unifiedSecretInstallation }}
-        {{- if not .Values.rtfs.database.type }}
         checksum/database-secrets: {{ include (print $.Template.BasePath "/artifactory-database-secrets.yaml") . | sha256sum }}
-        {{- end }}
         checksum/systemyaml: {{ include (print $.Template.BasePath "/artifactory-system-yaml.yaml") . | sha256sum }}
-        {{- if .Values.rtfs.database.type }}
-        checksum/rtfs-database-secrets: {{ include (print $.Template.BasePath "/rtfs/artifactory-rtfs-database-secrets.yaml") . | sha256sum }}
-        {{- end }}
       {{- else }}
         checksum/artifactory-unified-secret: {{ include (print $.Template.BasePath "/artifactory-unified-secret.yaml") . | sha256sum }}
       {{- end }}
@@ -55,14 +45,11 @@ spec:
         release: {{ .Release.Name }}
     spec:
       {{- if or .Values.imagePullSecrets .Values.global.imagePullSecrets }}
-{{- include "artifactory-ha.imagePullSecrets" . | indent 6 }}
+      {{- include "artifactory-ha.imagePullSecrets" . | indent 6 }}
       {{- end }}
       {{- if .Values.rtfs.podSecurityContext.enabled }}
       securityContext: {{- omit .Values.rtfs.podSecurityContext "enabled" | toYaml | nindent 8 }}
       {{- end }}
-      {{- if .Values.rtfs.serviceAccountName }} 
-      serviceAccountName: {{ .Values.rtfs.serviceAccountName }}
-      {{- end}}
       initContainers:
         {{- if .Values.rtfs.customInitContainers }}
 {{ tpl (include "artifactory.rtfs.customInitContainers" .)  . | indent 8 }}
@@ -104,43 +91,7 @@ spec:
               if [ "$found" = false ]; then
                   echo "No matching files found, creating an empty artifactory-federation.properties file";
                   touch {{ .Values.rtfs.persistence.mountPath }}/etc/artifactory-federation.properties;
-              fi;
-          {{- if or .Values.artifactory.joinKey .Values.global.joinKey .Values.artifactory.joinKeySecretName .Values.global.joinKeySecretName }}
-              echo "Copy joinKey to {{ .Values.rtfs.persistence.mountPath }}/etc/security";
-              mkdir -p {{ .Values.rtfs.persistence.mountPath }}/etc/security;
-              echo -n ${ARTIFACTORY_JOIN_KEY} > {{ .Values.rtfs.persistence.mountPath }}/etc/security/join.key;
-          {{- end }}
-          {{- if or .Values.artifactory.masterKey .Values.global.masterKey .Values.artifactory.masterKeySecretName .Values.global.masterKeySecretName }}
-              echo "Copy masterKey to {{ .Values.rtfs.persistence.mountPath }}/etc/security";
-              mkdir -p {{ .Values.rtfs.persistence.mountPath }}/etc/security;
-              echo -n ${ARTIFACTORY_MASTER_KEY} > {{ .Values.rtfs.persistence.mountPath }}/etc/security/master.key;
-          {{- end }}
-          {{- if or .Values.rtfs.customCertificates.enabled .Values.global.customCertificates.enabled }}
-{{ include "rtfs.copyCustomCerts" . | indent 14 }}
-          {{- end }}
-          env:
-          {{- if or .Values.artifactory.joinKey .Values.global.joinKey .Values.artifactory.joinKeySecretName .Values.global.joinKeySecretName }}
-          - name: ARTIFACTORY_JOIN_KEY
-            valueFrom:
-              secretKeyRef:
-              {{- if or (not .Values.artifactory.unifiedSecretInstallation) .Values.artifactory.joinKeySecretName .Values.global.joinKeySecretName }}
-                name: {{ include "artifactory-ha.joinKeySecretName" . }}
-              {{- else }}
-                name: "{{ template "artifactory.unifiedSecretPrependReleaseName" . }}-unified-secret"
-              {{- end }}
-                key: join-key
-          {{- end }}
-          {{- if or .Values.artifactory.masterKey .Values.global.masterKey .Values.artifactory.masterKeySecretName .Values.global.masterKeySecretName }}
-          - name: ARTIFACTORY_MASTER_KEY
-            valueFrom:
-              secretKeyRef:
-                {{- if or (not .Values.artifactory.unifiedSecretInstallation) .Values.artifactory.masterKeySecretName .Values.global.masterKeySecretName }}
-                name: {{ include "artifactory-ha.masterKeySecretName" . }}
-                {{- else }}
-                name: "{{ template "artifactory.unifiedSecretPrependReleaseName" . }}-unified-secret"
-                {{- end }}
-                key: master-key
-          {{- end }}
+              fi
           volumeMounts:
             - name: data
               mountPath: {{ .Values.rtfs.persistence.mountPath | quote }}
@@ -160,67 +111,7 @@ spec:
             - name: federationproperties
               mountPath: /tmp/etc/properties
             {{- end }}
-            {{- if or .Values.rtfs.customCertificates.enabled .Values.global.customCertificates.enabled }}
-            - name: ca-certs
-              mountPath: "/tmp/certs"
-            {{- end }}
-        {{- if .Values.rtfs.waitForArtifactory }}
-        - name: wait-for-artifactory
-          image: {{ include "artifactory-ha.getImageInfoByValue" (list . "initContainers") }}
-          imagePullPolicy: {{ .Values.initContainers.image.pullPolicy | quote }}
-          {{- if .Values.rtfs.containerSecurityContext.enabled }}
-          securityContext: {{- omit .Values.rtfs.containerSecurityContext "enabled" | toYaml | nindent 12 }}
-          {{- end }}
-          {{- if .Values.initContainers.resources }}
-          resources:
-            {{- toYaml .Values.initContainers.resources | nindent 12 }}
-          {{- end }}
-          command:
-          - /bin/bash
-          - -c
-          - |
-            echo "Waiting for Artifactory service to be ready..."
-            ready=false;
-            while ! $ready; do echo waiting;
-              curl -k --silent --output /dev/null --max-time 3 --fail "{{ tpl (include "artifactory-ha.jfrogUrl" .) . }}/artifactory/api/v1/system/readiness"; exit_status=$?;
-              if [[ $exit_status -eq 0 ]]; then ready=true; echo "Artifactory is ready. Proceeding..."; fi; sleep 1;
-            done
-        {{- end }}
       containers:
-        {{- if .Values.observability.enabled }}
-        - name: {{ .Values.observability.name }}
-          image: {{ include "artifactory-ha.getImageInfoByValue" (list . "observability") }}
-          imagePullPolicy: {{ .Values.observability.image.pullPolicy }}
-          {{- if .Values.rtfs.containerSecurityContext.enabled }}
-          securityContext: {{- omit .Values.rtfs.containerSecurityContext "enabled" | toYaml | nindent 12 }}
-          {{- end }}
-          {{- with .Values.observability.lifecycle }}
-          lifecycle:
-{{ toYaml . | indent 12 }}
-          {{- end }}
-          env:
-          - name: JF_SHARED_PLATFORMSERVICES_ENABLED
-            value: "true"
-{{- with .Values.observability.extraEnvironmentVariables }}
-{{ tpl (toYaml .) $ | indent 10 }}
-{{- end }}
-          volumeMounts:
-          - name: data
-            mountPath: {{ .Values.observability.persistence.mountPath | quote }}
-{{- with .Values.observability.customVolumeMounts }}
-{{ tpl . $ | indent 10 }}
-{{- end }}
-          resources:
-{{ toYaml .Values.observability.resources | indent 12 }}
-          {{- if .Values.observability.startupProbe.enabled }}
-          startupProbe:
-{{ tpl .Values.observability.startupProbe.config . | indent 12 }}
-          {{- end }}
-          {{- if .Values.observability.livenessProbe.enabled }}
-          livenessProbe:
-{{ tpl .Values.observability.livenessProbe.config . | indent 12 }}
-          {{- end }}
-        {{- end }}
         - name: rtfs
           image: {{ include "artifactory-ha.getImageInfoByValue" (list . "rtfs") }}
           imagePullPolicy: {{ .Values.initContainers.image.pullPolicy | quote }}
@@ -242,7 +133,6 @@ spec:
             - name: EXTRA_JAVA_OPTS
               value: {{ .Values.rtfs.javaOpts }}
             {{- end }}
-          {{- if not .Values.rtfs.database.type }}
           {{- if or .Values.database.secrets.user .Values.database.user }}
             - name: JF_SHARED_DATABASE_USERNAME
               valueFrom:
@@ -294,54 +184,6 @@ spec:
                   key: db-url
             {{- end }}
           {{- end }}
-          {{- end }}
-          {{- if .Values.rtfs.database.type }}
-          {{- if or .Values.rtfs.database.url (and .Values.rtfs.database.secrets .Values.rtfs.database.secrets.url) }}
-            - name: JF_RTFS_DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-            {{- if .Values.rtfs.database.secrets.url }}
-                  name: {{ tpl .Values.rtfs.database.secrets.url.name . }}
-                  key: {{ tpl .Values.rtfs.database.secrets.url.key . }}
-            {{- else if .Values.artifactory.unifiedSecretInstallation }}
-                  name: "{{ template "artifactory.unifiedSecretPrependReleaseName" . }}-unified-secret"
-                  key: rtfs-db-url
-            {{- else }}
-                  name: {{ template "artifactory-ha.fullname" . }}-rtfs-database-creds
-                  key: rtfs-db-url
-            {{- end }}
-          {{- end }}
-          {{- if or .Values.rtfs.database.user (and .Values.rtfs.database.secrets .Values.rtfs.database.secrets.user) }}
-            - name: JF_RTFS_DATABASE_USERNAME
-              valueFrom:
-                secretKeyRef:
-            {{- if .Values.rtfs.database.secrets.user }}
-                  name: {{ tpl .Values.rtfs.database.secrets.user.name . }}
-                  key: {{ tpl .Values.rtfs.database.secrets.user.key . }}
-            {{- else if .Values.artifactory.unifiedSecretInstallation }}
-                  name: "{{ template "artifactory.unifiedSecretPrependReleaseName" . }}-unified-secret"
-                  key: rtfs-db-user
-            {{- else }}
-                  name: {{ template "artifactory-ha.fullname" . }}-rtfs-database-creds
-                  key: rtfs-db-user
-            {{- end }}
-          {{- end }}
-          {{- if or .Values.rtfs.database.password (and .Values.rtfs.database.secrets .Values.rtfs.database.secrets.password) }}
-            - name: JF_RTFS_DATABASE_PASSWORD
-              valueFrom:
-                secretKeyRef:
-            {{- if .Values.rtfs.database.secrets.password }}
-                  name: {{ tpl .Values.rtfs.database.secrets.password.name . }}
-                  key: {{ tpl .Values.rtfs.database.secrets.password.key . }}
-            {{- else if .Values.artifactory.unifiedSecretInstallation }}
-                  name: "{{ template "artifactory.unifiedSecretPrependReleaseName" . }}-unified-secret"
-                  key: rtfs-db-password
-            {{- else }}
-                  name: {{ template "artifactory-ha.fullname" . }}-rtfs-database-creds
-                  key: rtfs-db-password
-            {{- end }}
-          {{- end }}
-          {{- end }}
             {{- if or .Values.artifactory.masterKey .Values.global.masterKey .Values.artifactory.masterKeySecretName .Values.global.masterKeySecretName }}
             - name: JF_SHARED_SECURITY_MASTERKEY
               valueFrom:
@@ -386,7 +228,7 @@ spec:
           {{- end }}
         - name: router
           image: {{ include "artifactory-ha.getImageInfoByValue" (list . "router") }}
-          imagePullPolicy: {{ .Values.router.image.pullPolicy }}
+          imagePullPolicy: {{ .Values.router.image.imagePullPolicy }}
           resources: {{- toYaml .Values.router.resources | nindent 12 }}
           {{- if .Values.rtfs.containerSecurityContext.enabled }}
           securityContext: {{- omit .Values.rtfs.containerSecurityContext "enabled" | toYaml | nindent 12 }}
@@ -399,10 +241,6 @@ spec:
           env:
             - name: JF_ROUTER_TOPOLOGY_LOCAL_REQUIREDSERVICETYPES
               value: "jfrtfs"
-            - name: JF_SHARED_NODE_POD_IP
-              valueFrom:
-                fieldRef:
-                  fieldPath: status.podIP
             - name: JF_SHARED_JFROGURL
               value: {{ tpl (include "rtfs.jfrogUrl" .) . }}
             {{- if or .Values.artifactory.masterKey .Values.global.masterKey .Values.artifactory.masterKeySecretName .Values.global.masterKeySecretName }}
@@ -436,9 +274,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: {{ .Values.router.persistence.mountPath | quote }}
-              {{- with .Values.router.customVolumeMounts }}
-{{ tpl . $ | indent 12 }}
-              {{- end }}
+            {{- if .Values.router.extraVolumeMounts }}
+            {{- toYaml .Values.router.extraVolumeMounts | nindent 12 }}
+            {{- end }}
             {{- if .Values.router.startupProbe.enabled }}
           startupProbe:
 {{ tpl .Values.router.startupProbe.config . | indent 12 }}
@@ -467,7 +305,7 @@ spec:
         {{- end }}
 
         #########  unifiedSecretInstallation ###########
-      {{- if and .Values.artifactory.unifiedSecretInstallation (eq (include "artifactory-ha.rtfs.checkDuplicateUnifiedCustomVolume" .) "false" ) }}
+      {{- if and .Values.artifactory.unifiedSecretInstallation (eq (include "artifactory-ha.checkDuplicateUnifiedCustomVolume" .) "false" ) }}
         - name: {{ include "artifactory-ha.unifiedCustomSecretVolumeName" . }}
           secret:
             secretName: "{{ template "artifactory.unifiedSecretPrependReleaseName" . }}-unified-secret"
@@ -480,18 +318,6 @@ spec:
       {{- end }}
         {{- if .Values.rtfs.customVolumes }}
 {{ tpl (include "artifactory.rtfs.customVolumes" .)  . | indent 8 }}
-        {{- end }}
-        {{- if .Values.observability.customVolumes }}
-{{ tpl (include "artifactory-ha.observability.customVolumes" .)  . | indent 8 }}
-        {{- end }}
-        {{- if .Values.router.customVolumes }}
-{{ tpl (include "artifactory-ha.router.customVolumes" .)  . | indent 8 }}
-        {{- end }}
-        # rtfs-certs secrets
-        {{- if or .Values.rtfs.customCertificates.enabled .Values.global.customCertificates.enabled }}
-        - name: ca-certs
-          secret:
-            secretName: {{ default .Values.global.customCertificates.certificateSecretName .Values.rtfs.customCertificates.certificateSecretName }}
         {{- end }}
         - name: data
           emptyDir: {}

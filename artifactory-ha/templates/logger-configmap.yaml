@@ -10,7 +10,7 @@ metadata:
     release: {{ .Release.Name }}
 data:
   tail-log.sh: |
-    #!/bin/bash
+    #!/bin/sh
 
     LOG_DIR=$1
     LOG_NAME=$2

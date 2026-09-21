@@ -13,12 +13,20 @@ artifactory:
     javaOpts:
       xms: "4g"
       xmx: "4g"
+  node:
+    resources:
+      requests:
+        memory: "4Gi"
+        cpu: "2"
+      limits:
+        memory: "6Gi"
+        cpu: "4"
   customInitContainersBegin: |
    - name: "custom-init-begin-local"
      image: {{ include "artifactory-ha.getImageInfoByValue" (list . "initContainers") }}
      imagePullPolicy: {{ .Values.initContainers.image.pullPolicy }}
      command:
-       - 'bash'
+       - 'sh'
        - '-c'
        - echo "running in local"
      volumeMounts:
@@ -29,7 +37,7 @@ artifactory:
      image: {{ include "artifactory-ha.getImageInfoByValue" (list . "initContainers") }}
      imagePullPolicy: {{ .Values.initContainers.image.pullPolicy }}
      command:
-       - 'bash'
+       - 'sh'
        - '-c'
        - echo "running in local"
      volumeMounts:
@@ -54,7 +62,7 @@ artifactory:
        capabilities:
          drop:
            - NET_RAW
-     command: ["bash","-c","echo 'Sidecar is running in local' >> /scriptslocal/sidecarlocal.txt; cat /scriptslocal/sidecarlocal.txt; while true; do sleep 30; done"]
+     command: ["sh","-c","echo 'Sidecar is running in local' >> /scriptslocal/sidecarlocal.txt; cat /scriptslocal/sidecarlocal.txt; while true; do sleep 30; done"]
      volumeMounts:
        - mountPath: "/scriptslocal"
          name: custom-script-local
@@ -81,7 +89,7 @@ global:
      image: {{ include "artifactory-ha.getImageInfoByValue" (list . "initContainers") }}
      imagePullPolicy: {{ .Values.initContainers.image.pullPolicy }}
      command:
-       - 'bash'
+       - 'sh'
        - '-c'
        - echo "running in global"
      volumeMounts:
@@ -92,7 +100,7 @@ global:
      image: {{ include "artifactory-ha.getImageInfoByValue" (list . "initContainers") }}
      imagePullPolicy: {{ .Values.initContainers.image.pullPolicy }}
      command:
-       - 'bash'
+       - 'sh'
        - '-c'
        - echo "running in global"
      volumeMounts:
@@ -117,7 +125,7 @@ global:
        capabilities:
          drop:
            - NET_RAW
-     command: ["bash","-c","echo 'Sidecar is running in global' >> /scripts/sidecarglobal.txt; cat /scripts/sidecarglobal.txt; while true; do sleep 30; done"]
+     command: ["sh","-c","echo 'Sidecar is running in global' >> /scripts/sidecarglobal.txt; cat /scripts/sidecarglobal.txt; while true; do sleep 30; done"]
      volumeMounts:
        - mountPath: "/scripts"
          name: custom-script-global
@@ -135,7 +143,7 @@ nginx:
      image: {{ include "artifactory-ha.getImageInfoByValue" (list . "initContainers") }}
      imagePullPolicy: {{ .Values.initContainers.image.pullPolicy }}
      command:
-       - 'bash'
+       - 'sh'
        - '-c'
        - echo "running in nginx"
      volumeMounts:
@@ -150,7 +158,7 @@ nginx:
        capabilities:
          drop:
            - NET_RAW
-     command: ["bash","-c","echo 'Sidecar is running in local' >> /scriptslocal/sidecarlocal.txt; cat /scriptslocal/sidecarlocal.txt; while true; do sleep 30; done"]
+     command: ["sh","-c","echo 'Sidecar is running in local' >> /scriptslocal/sidecarlocal.txt; cat /scriptslocal/sidecarlocal.txt; while true; do sleep 30; done"]
      volumeMounts:
        - mountPath: "/scriptslocal"
          name: custom-script-local
@@ -204,6 +212,7 @@ nginx:
       ## Application specific logs
       ## access_log /var/log/nginx/artifactory-access.log timing;
       ## error_log /var/log/nginx/artifactory-error.log;
+      rewrite ^/artifactory/?$ / redirect;
       if ( $repo != "" ) {
         rewrite ^/(v1|v2)/(.*) /artifactory/api/docker/$repo/$1/$2 break;
       }
