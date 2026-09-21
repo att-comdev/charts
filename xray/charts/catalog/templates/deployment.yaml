@@ -84,7 +84,7 @@ spec:
             echo "Copy joinKey to {{ .Values.persistence.mountPath }}/etc/security";
             mkdir -p {{ .Values.persistence.mountPath }}/etc/security;
             echo -n ${ARTIFACTORY_JOIN_KEY} > {{ .Values.persistence.mountPath }}/etc/security/join.key;
-          {{- end }}     
+          {{- end }}
           {{- if or .Values.masterKey .Values.global.masterKey .Values.masterKeySecretName .Values.global.masterKeySecretName }}
             echo "Copy masterKey to {{ .Values.persistence.mountPath }}/etc/security";
             mkdir -p {{ .Values.persistence.mountPath }}/etc/security;
@@ -99,7 +99,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "catalog.joinKeySecretName" . }}
                   key: join-key
-            {{- end }}   
+            {{- end }}
             {{- if or .Values.masterKey .Values.global.masterKey .Values.masterKeySecretName .Values.global.masterKeySecretName }}
             - name: ARTIFACTORY_MASTER_KEY
               valueFrom:
@@ -158,6 +158,10 @@ spec:
 {{- if .Values.livenessProbe.enabled }}
           livenessProbe:
 {{ tpl .Values.livenessProbe.config . | indent 12 }}
+{{- end }}
+{{- if .Values.readinessProbe.enabled }}
+          readinessProbe:
+{{ tpl .Values.readinessProbe.config . | indent 12 }}
 {{- end }}
           env:
             - name: JF_SHARED_NODE_ID
@@ -219,8 +223,8 @@ spec:
         - name: router
           image: {{ template "router.image" . }}
           imagePullPolicy: {{ .Values.router.image.imagePullPolicy }}
-          {{- if .Values.containerSecurityContext.enabled }}
           resources: {{- toYaml .Values.router.resources | nindent 12 }}
+          {{- if .Values.containerSecurityContext.enabled }}
           securityContext:
             {{- toYaml (omit .Values.containerSecurityContext "enabled") | nindent 12 }}
           {{- end }}
@@ -232,6 +236,8 @@ spec:
           env:
             - name: JF_ROUTER_TOPOLOGY_LOCAL_REQUIREDSERVICETYPES
               value: "jfcatalog"
+            - name: JF_ROUTER_TOPOLOGY_LOCAL_ENABLEUNHEALTHYONSERVICEDOWN
+              value: {{ include "router.topology.local.enableUnhealthyOnServiceDown" . }}
             - name: JF_SHARED_JFROGURL
               value: {{ tpl (include "catalog.jfrogUrl" .) . }}
             {{- if not (or .Values.systemYamlOverride.existingSecret .Values.global.systemYamlOverride.existingSecret) }}

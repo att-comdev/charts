@@ -14,7 +14,7 @@ All changes to this chart will be documented in this file
 * Fixes
 
 ## [0.0.5] - Dec 16, 2022
-* Renamed chart name to `jfrog-common` 
+* Renamed chart name to `jfrog-common`
 
 ## [0.0.4] - Nov 17, 2022
 * Added acknowledgement in readme
