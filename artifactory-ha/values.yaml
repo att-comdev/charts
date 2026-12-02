@@ -333,7 +333,7 @@ ingressGrpc:
   additionalRules: []
 
 httpRoute:
-  enabled: false
+  enabled: true
   parentRefs: {}
   # parentRefs iterated to match hostnames
   # should point to the Gateway to attach to
@@ -355,6 +355,10 @@ httpRoute:
   #     set:
   #     - name: "X-JFrog-Override-Base-Url"
   #       value: "https://artifacts.DOMAIN/""
+  timeouts: {}
+  # global to all httpRoutes
+  # timeouts:
+  #   request: 300s
 
   ## This is an experimental feature, enabling this feature will route all traffic through the Router.
   disableRouterBypass: false
@@ -2438,7 +2442,7 @@ probes:
 extraObjects: []
 
 manifests:
-  secret_ingress_tls: true
+  secret_ingress_tls: false
   secret_db: true
   job_db_init: true
   job_s3_user: true
