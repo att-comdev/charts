@@ -47,6 +47,10 @@ spec:
     {{- if hasKey $.Values.httpRoute.extraFilters $filterName }}
     filters:
 {{ index $.Values.httpRoute "extraFilters" $filterName | toYaml | trimSuffix "\n" | indent 4 }}
+{{- if $.Values.httpRoute.timeouts }}
+    timeouts:
+{{ $.Values.httpRoute.timeouts | toYaml | trimSuffix "\n" | indent 6 }}
+{{- end }}
     {{- end }}
 {{- if not $.Values.httpRoute.disableRouterBypass }}
   - backendRefs:
@@ -60,6 +64,10 @@ spec:
     {{- if hasKey $.Values.httpRoute.extraFilters $filterName }}
     filters:
 {{ index $.Values.httpRoute "extraFilters" $filterName | toYaml | trimSuffix "\n" | indent 4 }}
+{{- if $.Values.httpRoute.timeouts }}
+    timeouts:
+{{ $.Values.httpRoute.timeouts | toYaml | trimSuffix "\n" | indent 6 }}
+{{- end }}
     {{- end }}
 {{- end }}
 ---

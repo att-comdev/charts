@@ -355,6 +355,10 @@ httpRoute:
   #     set:
   #     - name: "X-JFrog-Override-Base-Url"
   #       value: "https://artifacts.DOMAIN/""
+  timeouts: {}
+  # global to all httpRoutes
+  # timeouts:
+  #   request: 300s
 
   ## This is an experimental feature, enabling this feature will route all traffic through the Router.
   disableRouterBypass: false
