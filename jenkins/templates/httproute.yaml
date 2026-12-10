@@ -32,4 +32,8 @@ spec:
     - path:
         type: PathPrefix
         value: /
+{{- if $.Values.httpRoute.timeouts }}
+    timeouts:
+{{ $.Values.httpRoute.timeouts | toYaml | trimSuffix "\n" | indent 6 }}
+{{- end }}
 {{- end }}
