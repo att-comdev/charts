@@ -26,6 +26,7 @@ labels:
 images:
   tags:
     jenkins: quay.io/attcomdev/jenkins-osh:2.89.4-00
+    cert_add: null
     ks_user: docker.io/openstackhelm/heat:ocata
     dep_check: quay.io/stackanetes/kubernetes-entrypoint:v0.3.1
     image_repo_sync: docker.io/docker:17.07.0

@@ -149,7 +149,7 @@ spec:
             {{- end }}
         {{- if .Values.manifests.certificates }}
         - name: cert-add
-          image: {{ .Values.images.tags.jenkins }}
+          image: {{ .Values.images.tags.cert_add | default .Values.images.tags.jenkins }}
           imagePullPolicy: {{ .Values.images.pull_policy }}
 {{ tuple $envAll $envAll.Values.pod.resources.api | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
 {{ dict "envAll" $envAll "application" "jenkins" "container" "cert-add" | include "helm-toolkit.snippets.kubernetes_container_security_context" | indent 10 }}
